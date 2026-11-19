@@ -362,6 +362,8 @@ bool DBUS_msg_recv(DBUS *dbus, DBUS_Msg *msg) {
 
     size_t idx = 0;
     while (idx < fieldlen) {
+        idx = DBUS_alignment(idx, DBUS_TypeAlignment[DBUS_TYPE_STRUCT]);
+
         // TODO: parse as byte instead of "parse_field"
         DBUS_Msg_Field field = {0};
         field.value.endian = msg->header.endianness;
@@ -372,7 +374,7 @@ bool DBUS_msg_recv(DBUS *dbus, DBUS_Msg *msg) {
         // TODO: parse as variant and automatically set its value type
         offset = DBUS_parse_type_value(dbus, &field.value, buf + idx);
         if (offset < 0) goto failed;
-        idx = DBUS_alignment(idx + offset, DBUS_TypeAlignment[DBUS_TYPE_STRUCT]);
+        idx += offset;
 
         da_push(&msg->fields, field);
     }
@@ -403,6 +405,8 @@ bool DBUS_msg_send(DBUS *dbus, DBUS_Msg msg) {
     // TODO: marshal all types value
     uint32_t payload_cur = 16;
     for (size_t i = 0; i < msg.fields.count; ++i) {
+        payload_cur = DBUS_alignment(payload_cur, DBUS_TypeAlignment[DBUS_TYPE_STRUCT]);
+
         DBUS_Msg_Field field = msg.fields.items[i];
         payload[payload_cur++] = field.code;
         payload[payload_cur++] = 1;
@@ -430,10 +434,6 @@ bool DBUS_msg_send(DBUS *dbus, DBUS_Msg msg) {
                 fprintf(stderr, "error: unknown type: %d\n", DBUS_SignatureOfType[field.value.type]);
                 goto failed;
             } break;
-        }
-
-        if (i < msg.fields.count - 1) {
-            payload_cur = DBUS_alignment(payload_cur, 8);
         }
     }
 
