@@ -346,7 +346,7 @@ bool DBUS_msg_recv(DBUS *dbus, DBUS_Msg *msg) {
         goto failed;
     }
 
-    size_t buflen = msg->header.length + fieldlen + 3;
+    size_t buflen = msg->header.length + DBUS_alignment(fieldlen, 4);
     char *buf = DBUS_arena_alloc(&dbus->arena, buflen);
     if (buf == NULL) {
         fprintf(stderr, "error: failed to create field buffer\n");
