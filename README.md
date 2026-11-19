@@ -12,6 +12,19 @@ built as header files only. (not single header file for now).
 
 ## minimal example
 
+Initialize:
+
+```c
+#define DBUS_IMPLEMENTATION
+#include "dbus.h"
+
+DBUS dbus = {0};
+
+if (!DBUS_init(&dbus)) exit(EXIT_FAILURE);
+if (!DBUS_auth(&dbus)) exit(EXIT_FAILURE);
+if (!DBUS_hello(&dbus)) exit(EXIT_FAILURE);
+```
+
 Send message:
 
 ```c
@@ -41,9 +54,7 @@ Receive message:
 
 ```c
 DBUS_Msg reply = {0};
-if (!DBUS_msg_recv(dbus, &reply)) {
-    exit(EXIT_FAILURE);
-}
+if (!DBUS_msg_recv(dbus, &reply)) exit(EXIT_FAILURE);
 
 uint32_t reply_serial = 0;
 for (uint8_t i = 0; i < reply.fields.count; ++i) {
@@ -58,3 +69,9 @@ for (uint8_t i = 0; i < reply.fields.count; ++i) {
 // `reply.body` is a byte array of `reply.header.length` length
 // Use `DBUS_parse_type_value` to iteratively parse values until reach the end
 ```
+
+View in the files:
+
+- [main.c](./main.c)
+- [mpris.h](./mpris.h)
+- [dbus-methods.h](./dbus-methods.h)
