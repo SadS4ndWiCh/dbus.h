@@ -13,7 +13,10 @@ int main(void) {
     if (!DBUS_auth(&dbus)) return 1;
     if (!DBUS_hello(&dbus)) return 1;
 
-    mpris_call_action(&dbus, MPRIS_ACTION_TOGGLE);
+    DBUS_String status = mpris_property_status(&dbus, "org.mpris.MediaPlayer2.cmus");
+    if (status.length == 0) return 1;
+
+    printf("Status: %s\n", status.data);
 
     DBUS_close(&dbus);
     return 0;

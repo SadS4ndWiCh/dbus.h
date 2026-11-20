@@ -400,6 +400,7 @@ bool DBUS_msg_send(DBUS *dbus, DBUS_Msg msg) {
     payload[1] = msg.header.type;
     payload[2] = msg.header.flags;
     payload[3] = msg.header.version;
+    *(uint32_t*) (payload + 4) = msg.header.length;
     *(uint32_t*) (payload + 8) = msg.header.serial;
 
     // TODO: marshal all types value
@@ -440,7 +441,12 @@ bool DBUS_msg_send(DBUS *dbus, DBUS_Msg msg) {
     *(uint32_t*) (payload + 12) = payload_cur - 16;
     payload_cur = DBUS_alignment(payload_cur, 8);
 
-    // TODO: send the body
+    if (msg.header.length > 0) {
+        for (size_t i = 0; i < msg.header.length; ++i) {
+            payload[payload_cur + i] = msg.body[i];
+        }
+        payload_cur += msg.header.length;
+    }
 
     ssize_t bytes = DBUS_sendmsg(dbus, payload, payload_cur);
     if (bytes == -1) {

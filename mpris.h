@@ -24,6 +24,8 @@ char *MPRIS_ActionLabel[] = {
 
 void mpris_call_action(DBUS *dbus, MPRIS_Action action);
 
+DBUS_String mpris_property_status(DBUS *dbus, char *player);
+
 #if defined(MPRIS_IMPLEMENTATION)
 DBUS_String_List mpris_get_players(DBUS *dbus) {
     DBUS_String_List names = dbus_call_list_names(dbus);
@@ -71,6 +73,42 @@ void mpris_call_action(DBUS *dbus, MPRIS_Action action) {
 
         free(name.data);
     }
+}
+
+DBUS_String mpris_property_status(DBUS *dbus, char *player) {
+    DBUS_String status = {0};
+
+    DBUS_String buf = DBUS_call_get_property(
+        dbus,
+        "/org/mpris/MediaPlayer2",
+        player,
+        "org.mpris.MediaPlayer2.Player",
+        "PlaybackStatus"
+    );
+    if (buf.length == 0) goto failed;
+
+    DBUS_Type_Value sig = {0};
+    sig.type = DBUS_TYPE_VARIANT;
+    sig.endian = DBUS_ENDIAN_LITTLE;
+
+    ssize_t offset = 0;
+    offset = DBUS_parse_type_value(dbus, &sig, buf.data);
+    if (offset == -1) goto failed;
+    if (strcmp(sig.string, "s")) goto failed;
+
+    DBUS_Type_Value property = {0};
+    property.type = DBUS_TYPE_STRING;
+    property.endian = DBUS_ENDIAN_LITTLE;
+
+    offset = DBUS_alignment(offset, DBUS_TypeAlignment[DBUS_TYPE_UINT32]);
+    if (DBUS_parse_type_value(dbus, &property, buf.data + offset) == -1) goto failed;
+
+    status.data = property.string;
+    status.length = property.length;
+
+failed:
+    free(buf.data);
+    return status;
 }
 #endif
 
