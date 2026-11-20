@@ -94,7 +94,7 @@ DBUS_String mpris_property_status(DBUS *dbus, char *player) {
     ssize_t offset = 0;
     offset = DBUS_parse_type_value(dbus, &sig, buf.data);
     if (offset == -1) goto failed;
-    if (strcmp(sig.string, "s")) goto failed;
+    if (strcmp(sig.string, "s") == 0) goto failed;
 
     DBUS_Type_Value property = {0};
     property.type = DBUS_TYPE_STRING;
