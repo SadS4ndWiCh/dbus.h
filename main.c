@@ -23,14 +23,23 @@ int main(void) {
 
     if (dbus_send(&dbus, msg) != 0) return 1;
 
-    struct dbus_msg_t reply = {0};
-    if (dbus_receive(&dbus, &reply) != 0) return 1;
+    while (1) {
+        struct dbus_msg_t reply = {0};
+        if (dbus_receive(&dbus, &reply) != 0) return 1;
 
-    struct dbus_value_t name = DBUS_INIT_STRING;
-    if (dbus_value_unmarshal(&name, &reply.body) != 0) return 1;
-    
-    printf("Name: %s\n", name.string);
-    free(reply.body.data);
+        if (reply.fields[DBUS_FIELD_CODE_REPLY_SERIAL].uint32 != msg.serial) {
+            printf("Wrong serial\n");
+            dbus_message_free(&reply);
+            continue;
+        }
+
+        struct dbus_value_t name = DBUS_INIT_STRING;
+        if (dbus_value_unmarshal(&name, &reply.body) != 0) return 1;
+        printf("Name: %s\n", name.string);
+
+        dbus_value_free(&name);
+        dbus_message_free(&reply);
+    }
 
     close(dbus.fd);
     return 0;

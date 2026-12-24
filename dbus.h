@@ -236,11 +236,13 @@ int dbus_type_get_size(dbus_type_t type, uint32_t *bytes);
 int dbus_value_get_size(struct dbus_value_t value, uint32_t *bytes);
 int dbus_value_marshal(struct dbus_value_t value, struct dbus_buffer_t *buf);
 int dbus_value_unmarshal(struct dbus_value_t *value, struct dbus_buffer_t *buf);
+int dbus_value_free(struct dbus_value_t *value);
 
 int dbus_message_fields_get_size(struct dbus_msg_t msg, uint32_t *bytes);
 int dbus_message_marshal(struct dbus_msg_t msg, struct dbus_buffer_t *buf);
 int dbus_message_header_unmarshal(struct dbus_msg_t *msg, struct dbus_buffer_t *buf);
 int dbus_message_fields_unmarshal(struct dbus_msg_t *msg, struct dbus_buffer_t *buf);
+int dbus_message_free(struct dbus_msg_t *msg);
 
 int dbus_send(struct dbus_t *dbus, struct dbus_msg_t msg);
 int dbus_receive(struct dbus_t *dbus, struct dbus_msg_t *msg);
@@ -479,6 +481,15 @@ int dbus_value_unmarshal(struct dbus_value_t *value, struct dbus_buffer_t *buf) 
     return 0;
 }
 
+int dbus_value_free(struct dbus_value_t *value) {
+    if (value->string != NULL) {
+        free(value->string);
+        value->string = NULL;
+    }
+
+    return 0;
+}
+
 int dbus_message_fields_get_size(struct dbus_msg_t msg, uint32_t *bytes) {
     for (uint32_t i = 0; i < DBUS_FIELD_CODE_TOTAL; ++i) {
         struct dbus_value_t value = msg.fields[i];
@@ -509,7 +520,7 @@ int dbus_message_marshal(struct dbus_msg_t msg, struct dbus_buffer_t *buf) {
         struct dbus_value_t value = msg.fields[i];
         if (value.type == DBUS_TYPE_INVALID) continue;
 
-        const char *sig = dbus_type_signature[value.type];
+        char *sig = (char*) dbus_type_signature[value.type];
 
         if (dbus_value_marshal(DBUS_VALUE_STRUCT, buf) != 0) return -1;
         if (dbus_value_marshal(DBUS_VALUE_BYTE(i), buf) != 0) return -1;
@@ -573,6 +584,14 @@ int dbus_message_fields_unmarshal(struct dbus_msg_t *msg, struct dbus_buffer_t *
         msg->fields[code.uint8] = value;
     }
 
+    return 0;
+}
+
+int dbus_message_free(struct dbus_msg_t *msg) {
+    for (uint32_t i = 0; i < DBUS_FIELD_CODE_TOTAL; ++i) {
+        struct dbus_value_t *value = &msg->fields[i];
+        if (dbus_value_free(value) != 0) return -1;
+    }
     return 0;
 }
 
