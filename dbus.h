@@ -212,6 +212,8 @@ struct dbus_value_t {
 struct dbus_t {
     int fd;
     uint32_t serial;
+    char *name;
+    uint32_t name_length;
 };
 
 struct dbus_msg_t {
@@ -260,6 +262,7 @@ int dbus_receive(struct dbus_t *dbus, struct dbus_msg_t *msg);
 #define DBUS_INIT_STRING ((struct dbus_value_t) { .type = DBUS_TYPE_STRING })
 #define DBUS_INIT_VARIANT ((struct dbus_value_t) { .type = DBUS_TYPE_VARIANT })
 #define DBUS_INIT_STRUCT ((struct dbus_value_t) { .type = DBUS_TYPE_STRUCT })
+#define DBUS_INIT_ARRAY ((struct dbus_value_t) { .type = DBUS_TYPE_ARRAY })
 
 #if defined(DBUS_IMPLEMENTATION)
 
@@ -470,6 +473,10 @@ int dbus_value_unmarshal(struct dbus_value_t *value, struct dbus_buffer_t *buf) 
             if (value->string == NULL) return -1;
             strncpy(value->string, buf->data + buf->count, value->uint8 + 1);
             buf->count += value->uint8 + 1;
+        } break;
+        case DBUS_TYPE_ARRAY: {
+            value->uint32 = *(uint32_t*)(buf->data + buf->count);
+            buf->count += bytes;
         } break;
         case DBUS_TYPE_STRUCT:
         case DBUS_TYPE_DICT_ENTRY: {
