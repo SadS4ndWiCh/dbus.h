@@ -5,10 +5,9 @@
 #include <stdlib.h>
 #include <unistd.h>
 #include <sys/un.h>
+#include <pthread.h>
 #include <sys/socket.h>
 #include <netinet/in.h>
-
-#include "threadpool.h"
 
 #define da_push(arr, item) do { \
         if ((arr).items == NULL) { \
@@ -29,10 +28,10 @@
 
 const uint8_t DBUS_PROTOCOL_VERSION = 1;
 
-typedef enum {
+enum {
     DBUS_ENDIAN_LITTLE = 'l',
     DBUS_ENDIAN_BIG = 'B',
-} DBUS_Endian;
+} dbus_endian_t;
 
 typedef enum {
     DBUS_TYPE_INVALID,
@@ -56,22 +55,22 @@ typedef enum {
     DBUS_TYPE_TOTAL
 } dbus_type_t;
 
-typedef enum {
+enum {
     DBUS_MSG_TYPE_INVALID,
     DBUS_MSG_TYPE_METHOD_CALL,
     DBUS_MSG_TYPE_METHOD_RETURN,
     DBUS_MSG_TYPE_ERROR,
     DBUS_MSG_TYPE_SIGNAL,
     DBUS_MSG_TYPE_TOTAL
-} DBUS_Msg_Type;
+} dbus_msg_type_t;
 
-typedef enum {
+enum {
    DBUS_MSG_FLAG_NO_REPLY_EXPECTED = 0x1,
    DBUS_MSG_FLAG_NO_AUTO_START = 0x2,
    DBUS_MSG_FLAG_ALLOW_INTERACTIVE_AUTHORIZATION = 0x4 
-} DBUS_Msg_Flag;
+} dbus_msg_flag_t;
 
-typedef enum {
+enum {
     DBUS_FIELD_CODE_INVALID,
     DBUS_FIELD_CODE_PATH,
     DBUS_FIELD_CODE_INTERFACE,
@@ -83,7 +82,7 @@ typedef enum {
     DBUS_FIELD_CODE_SIGNATURE,
     DBUS_FIELD_CODE_UNIX_FD,
     DBUS_FIELD_CODE_TOTAL
-} DBUS_Field_Code;
+} dbus_field_code_t;
 
 const char *dbus_type_signature[] = {
     [DBUS_TYPE_INVALID]     = " ",
