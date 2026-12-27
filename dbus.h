@@ -251,23 +251,17 @@ struct dbus_msg_t {
     struct dbus_body_t body;
 };
 
-struct dbus_queue_t {
-    struct dbus_msg_t *items;
-    uint32_t count;
-    uint32_t capacity;
-    pthread_mutex_t mut;
-    pthread_cond_t ready;
-};
-
 struct dbus_pending_t {
     uint32_t serial;
-    pthread_cond_t ready;
+    struct dbus_msg_t *reply;
+    bool completed;
+    pthread_cond_t cond;
 };
 
 struct dbus_pendings_t {
-    struct dbus_pending_t *items;
+    struct dbus_pending_t **items;
     uint32_t count;
-    uint32_t serial;
+    uint32_t capacity;
 };
 
 struct dbus_t {
@@ -275,16 +269,15 @@ struct dbus_t {
     uint32_t serial;
     char *name;
     uint32_t name_length;
-    struct dbus_queue_t queue;
+    struct dbus_pendings_t pendings;
+    pthread_mutex_t mut;
 };
 
 uint32_t dbus_alignment(uint32_t operand, uint8_t base);
 
-int dbus_queue_push(struct dbus_t *dbus, struct dbus_msg_t msg);
-int dbus_queue_remove(struct dbus_t *dbus, uint32_t serial);
-
 int dbus_init(struct dbus_t *dbus, const char *path);
 int dbus_serial_next(struct dbus_t *dbus, uint32_t *serial);
+int dbus_worker(struct dbus_t *dbus);
 
 int dbus_type_get_size(dbus_type_t type, uint32_t *bytes);
 
@@ -364,39 +357,6 @@ uint32_t dbus_alignment(uint32_t operand, uint8_t base) {
     return (operand + (base - 1)) & ~(base - 1);
 }
 
-int dbus_queue_push(struct dbus_t *dbus, struct dbus_msg_t msg) {
-    if (dbus->queue.items == NULL) {
-        dbus->queue.count = 0;
-        dbus->queue.capacity = 64;
-        dbus->queue.items = malloc(sizeof(msg) * dbus->queue.capacity);
-        if (dbus->queue.items == NULL) return -1;
-    }
-
-    if (dbus->queue.count >= dbus->queue.capacity) {
-        dbus->queue.capacity *= 1.5f;
-        dbus->queue.items = realloc(dbus->queue.items, sizeof(msg) * dbus->queue.capacity);
-        if (dbus->queue.items == NULL) return -1;
-    }
-
-    dbus->queue.items[dbus->queue.count++] = msg;
-    return 0;
-}
-
-int dbus_queue_remove(struct dbus_t *dbus, uint32_t serial) {
-    if (dbus->queue.count == 0) return 0;
-
-    for (uint32_t i = 0; i < dbus->queue.count; ++i) {
-        struct dbus_msg_t msg = dbus->queue.items[i];
-        if (msg.fields[DBUS_FIELD_CODE_REPLY_SERIAL].uint32 == serial) {
-            dbus->queue.items[i] = dbus->queue.items[dbus->queue.count - 1];
-            dbus->queue.count -= 1;
-            return 0;
-        }
-    }
-
-    return 0;
-}
-
 int dbus_init(struct dbus_t *dbus, const char *path) {
     int fd = socket(AF_UNIX, SOCK_STREAM, 0);
     if (fd == -1) return -1;
@@ -426,12 +386,47 @@ int dbus_init(struct dbus_t *dbus, const char *path) {
         return -1;
     }
 
-    if (pthread_mutex_init(&dbus->queue.mut, NULL) != 0) {
+    if (pthread_mutex_init(&dbus->mut, NULL) != 0) {
         close(fd);
         return -1;
     }
 
     dbus->fd = fd;
+    return 0;
+}
+
+int dbus_worker(struct dbus_t *dbus) {
+    while (true) {
+        struct dbus_msg_t msg = {0};
+        if (dbus_receive(dbus, &msg) != 0) {
+            dbus_message_free(&msg);
+            return -1;
+        }
+
+        switch (msg.type) {
+            case DBUS_MSG_TYPE_METHOD_RETURN:
+            case DBUS_MSG_TYPE_ERROR: {
+                uint32_t serial = msg.fields[DBUS_FIELD_CODE_REPLY_SERIAL].uint32;
+                uint8_t found = 0;
+
+                pthread_mutex_lock(&dbus->mut);
+                for (uint32_t i = 0; i < dbus->pendings.count; ++i) {
+                    struct dbus_pending_t *pending = dbus->pendings.items[i];
+                    if (pending->serial == serial) {
+                        found = 1;
+                        *pending->reply = msg;
+                        pending->completed = true;
+                        pthread_cond_signal(&pending->cond);
+                        break;
+                    }
+                }
+                if (found == 0) dbus_message_free(&msg);
+                pthread_mutex_unlock(&dbus->mut);
+            } break;
+            default: dbus_message_free(&msg);
+        }
+    }
+
     return 0;
 }
 
@@ -796,22 +791,31 @@ int dbus_send(struct dbus_t *dbus, struct dbus_msg_t msg, struct dbus_msg_t *rep
 
     if (dbus_message_marshal(msg, &buf) != 0) return -1;
 
+    struct dbus_pending_t pending = {0};
+    pending.serial = msg.serial;
+    pending.reply = reply;
+
+    if (reply != NULL) {
+        pthread_mutex_lock(&dbus->mut);
+        da_push(dbus->pendings, &pending);
+        pthread_mutex_unlock(&dbus->mut);
+    }
+
     write(dbus->fd, buf.data, buf.count);
 
     if (reply != NULL) {
-        do {
-            if (pthread_cond_wait(&dbus->queue.ready, &dbus->queue.mut) != 0) return -1;
-            for (uint32_t i = 0; i < dbus->queue.count; ++i) {
-                struct dbus_msg_t new_msg = dbus->queue.items[i];
-                if (new_msg.fields[DBUS_FIELD_CODE_REPLY_SERIAL].uint32 == msg.serial) {
-                    *reply = new_msg;
-                    goto out;
-                }
+        pthread_mutex_lock(&dbus->mut);
+        while (!pending.completed) pthread_cond_wait(&pending.cond, &dbus->mut);
+        for (uint32_t i = 0; i < dbus->pendings.count; ++i) {
+            if (dbus->pendings.items[i]->serial == msg.serial) {
+                dbus->pendings.items[i] = dbus->pendings.items[dbus->pendings.count - 1];
+                dbus->pendings.count -= 1;
+                break;
             }
-        } while (true);
+        }
+        pthread_mutex_unlock(&dbus->mut);
     }
 
-out:
     return 0;
 }
 
