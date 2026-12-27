@@ -8,6 +8,23 @@
 #include <sys/socket.h>
 #include <netinet/in.h>
 
+#include "threadpool.h"
+
+#define da_push(arr, item) do { \
+        if ((arr).items == NULL) { \
+            (arr).count = 0; \
+            (arr).capacity = 255; \
+            (arr).items = malloc(sizeof(item) * (arr).capacity); \
+        } \
+        if ((arr).count == (arr).capacity) { \
+            (arr).capacity *= 1.5f; \
+            (arr).items = realloc((arr).items, sizeof(item) * (arr).capacity); \
+        } \
+        (arr).items[(arr).count++] = item; \
+    } while (0);
+
+#define da_free(arr) free((arr).items);
+
 // Core Types
 
 const uint8_t DBUS_PROTOCOL_VERSION = 1;
@@ -194,6 +211,12 @@ struct dbus_buffer_t {
     uint32_t capacity;
 };
 
+struct dbus_string_array_t {
+    char **items;
+    uint32_t count;
+    uint32_t capacity;
+};
+
 struct dbus_value_t {
     dbus_type_t type;
     char *string;
@@ -209,11 +232,11 @@ struct dbus_value_t {
     };
 };
 
-struct dbus_t {
-    int fd;
-    uint32_t serial;
-    char *name;
-    uint32_t name_length;
+struct dbus_body_t {
+    struct dbus_buffer_t buf;
+    struct dbus_value_t *items;
+    uint32_t count;
+    uint32_t capacity;
 };
 
 struct dbus_msg_t {
@@ -225,10 +248,40 @@ struct dbus_msg_t {
     uint32_t serial;
     uint32_t fields_bytes;
     struct dbus_value_t fields[DBUS_FIELD_CODE_TOTAL];
-    struct dbus_buffer_t body;
+    struct dbus_body_t body;
+};
+
+struct dbus_queue_t {
+    struct dbus_msg_t *items;
+    uint32_t count;
+    uint32_t capacity;
+    pthread_mutex_t mut;
+    pthread_cond_t ready;
+};
+
+struct dbus_pending_t {
+    uint32_t serial;
+    pthread_cond_t ready;
+};
+
+struct dbus_pendings_t {
+    struct dbus_pending_t *items;
+    uint32_t count;
+    uint32_t serial;
+};
+
+struct dbus_t {
+    int fd;
+    uint32_t serial;
+    char *name;
+    uint32_t name_length;
+    struct dbus_queue_t queue;
 };
 
 uint32_t dbus_alignment(uint32_t operand, uint8_t base);
+
+int dbus_queue_push(struct dbus_t *dbus, struct dbus_msg_t msg);
+int dbus_queue_remove(struct dbus_t *dbus, uint32_t serial);
 
 int dbus_init(struct dbus_t *dbus, const char *path);
 int dbus_serial_next(struct dbus_t *dbus, uint32_t *serial);
@@ -238,21 +291,29 @@ int dbus_type_get_size(dbus_type_t type, uint32_t *bytes);
 int dbus_value_get_size(struct dbus_value_t value, uint32_t *bytes);
 int dbus_value_marshal(struct dbus_value_t value, struct dbus_buffer_t *buf);
 int dbus_value_unmarshal(struct dbus_value_t *value, struct dbus_buffer_t *buf);
-int dbus_value_free(struct dbus_value_t *value);
+int dbus_value_unmarshal_skip(dbus_type_t type, struct dbus_buffer_t *buf);
 
 int dbus_message_fields_get_size(struct dbus_msg_t msg, uint32_t *bytes);
+int dbus_message_body_get_size(struct dbus_msg_t msg, uint32_t *bytes);
 int dbus_message_marshal(struct dbus_msg_t msg, struct dbus_buffer_t *buf);
 int dbus_message_header_unmarshal(struct dbus_msg_t *msg, struct dbus_buffer_t *buf);
 int dbus_message_fields_unmarshal(struct dbus_msg_t *msg, struct dbus_buffer_t *buf);
 int dbus_message_free(struct dbus_msg_t *msg);
 
-int dbus_send(struct dbus_t *dbus, struct dbus_msg_t msg);
+int dbus_send(struct dbus_t *dbus, struct dbus_msg_t msg, struct dbus_msg_t *reply);
 int dbus_receive(struct dbus_t *dbus, struct dbus_msg_t *msg);
+
+// Dbus Functions Calls
+
+int dbus_call_hello(struct dbus_t *dbus);
+int dbus_call_list_names(struct dbus_t *dbus, struct dbus_msg_t *reply);
+int dbus_call_get_property(struct dbus_t *dbus, char *path, char *destination, char *interface, char *property, struct dbus_msg_t *reply);
 
 #define DBUS_VALUE_BYTE(value) ((struct dbus_value_t) { .type = DBUS_TYPE_BYTE, .uint8 = (value) })
 #define DBUS_VALUE_UINT32(value) ((struct dbus_value_t) { .type = DBUS_TYPE_UINT32, .uint32 = (value) })
 #define DBUS_VALUE_PATH(path) ((struct dbus_value_t) { .type = DBUS_TYPE_OBJECT_PATH, .string = path, .uint32 = strlen(path) })
 #define DBUS_VALUE_STRING(path) ((struct dbus_value_t) { .type = DBUS_TYPE_STRING, .string = path, .uint32 = strlen(path) })
+#define DBUS_VALUE_SIGNATURE(signature) ((struct dbus_value_t) { .type = DBUS_TYPE_SIGNATURE, .string = signature, .uint32 = strlen(signature) })
 #define DBUS_VALUE_VARIANT(signature) ((struct dbus_value_t) { .type = DBUS_TYPE_VARIANT, .string = signature, .uint32 = strlen(signature) })
 #define DBUS_VALUE_STRUCT ((struct dbus_value_t) { .type = DBUS_TYPE_STRUCT })
 
@@ -268,6 +329,39 @@ int dbus_receive(struct dbus_t *dbus, struct dbus_msg_t *msg);
 
 uint32_t dbus_alignment(uint32_t operand, uint8_t base) {
     return (operand + (base - 1)) & ~(base - 1);
+}
+
+int dbus_queue_push(struct dbus_t *dbus, struct dbus_msg_t msg) {
+    if (dbus->queue.items == NULL) {
+        dbus->queue.count = 0;
+        dbus->queue.capacity = 64;
+        dbus->queue.items = malloc(sizeof(msg) * dbus->queue.capacity);
+        if (dbus->queue.items == NULL) return -1;
+    }
+
+    if (dbus->queue.count >= dbus->queue.capacity) {
+        dbus->queue.capacity *= 1.5f;
+        dbus->queue.items = realloc(dbus->queue.items, sizeof(msg) * dbus->queue.capacity);
+        if (dbus->queue.items == NULL) return -1;
+    }
+
+    dbus->queue.items[dbus->queue.count++] = msg;
+    return 0;
+}
+
+int dbus_queue_remove(struct dbus_t *dbus, uint32_t serial) {
+    if (dbus->queue.count == 0) return 0;
+
+    for (uint32_t i = 0; i < dbus->queue.count; ++i) {
+        struct dbus_msg_t msg = dbus->queue.items[i];
+        if (msg.fields[DBUS_FIELD_CODE_REPLY_SERIAL].uint32 == serial) {
+            dbus->queue.items[i] = dbus->queue.items[dbus->queue.count - 1];
+            dbus->queue.count -= 1;
+            return 0;
+        }
+    }
+
+    return 0;
 }
 
 int dbus_init(struct dbus_t *dbus, const char *path) {
@@ -296,7 +390,12 @@ int dbus_init(struct dbus_t *dbus, const char *path) {
 
     if (strncmp(buf, "OK", 2) != 0) {
         close(fd);
-        return 11;
+        return -1;
+    }
+
+    if (pthread_mutex_init(&dbus->queue.mut, NULL) != 0) {
+        close(fd);
+        return -1;
     }
 
     dbus->fd = fd;
@@ -460,18 +559,14 @@ int dbus_value_unmarshal(struct dbus_value_t *value, struct dbus_buffer_t *buf) 
         case DBUS_TYPE_OBJECT_PATH: {
             value->uint32 = *(uint32_t*)(buf->data + buf->count);
             buf->count += bytes;
-            value->string = malloc(value->uint32 + 1);
-            if (value->string == NULL) return -1;
-            strncpy(value->string, buf->data + buf->count, value->uint32 + 1);
+            value->string = buf->data + buf->count;
             buf->count += value->uint32 + 1;
         } break;
         case DBUS_TYPE_SIGNATURE:
         case DBUS_TYPE_VARIANT: {
             value->uint8 = *(uint8_t*)(buf->data + buf->count);
             buf->count += bytes;
-            value->string = malloc(value->uint8 + 1);
-            if (value->string == NULL) return -1;
-            strncpy(value->string, buf->data + buf->count, value->uint8 + 1);
+            value->string = buf->data + buf->count;
             buf->count += value->uint8 + 1;
         } break;
         case DBUS_TYPE_ARRAY: {
@@ -488,10 +583,49 @@ int dbus_value_unmarshal(struct dbus_value_t *value, struct dbus_buffer_t *buf) 
     return 0;
 }
 
-int dbus_value_free(struct dbus_value_t *value) {
-    if (value->string != NULL) {
-        free(value->string);
-        value->string = NULL;
+int dbus_value_unmarshal_skip(dbus_type_t type, struct dbus_buffer_t *buf) {
+    if (type == DBUS_TYPE_INVALID) return -1;
+
+    uint32_t bytes = 0;
+    if (dbus_type_get_size(type, &bytes) != 0) return -1;
+
+    uint32_t alignment = dbus_alignment(buf->count, dbus_type_alignment[type]);
+    if (alignment + bytes > buf->capacity) return -1;
+    buf->count = alignment;
+
+    switch (type) {
+        case DBUS_TYPE_BYTE:
+        case DBUS_TYPE_BOOLEAN:
+        case DBUS_TYPE_UINT16:
+        case DBUS_TYPE_INT16:
+        case DBUS_TYPE_UINT32:
+        case DBUS_TYPE_INT32:
+        case DBUS_TYPE_UINT64:
+        case DBUS_TYPE_INT64:
+        case DBUS_TYPE_DOUBLE:
+        case DBUS_TYPE_UNIX_FD: {
+            buf->count += bytes;
+            break;
+        }
+
+        case DBUS_TYPE_STRING:
+        case DBUS_TYPE_OBJECT_PATH: {
+            uint32_t length = *(uint32_t*)(buf->data + buf->count);
+            buf->count += bytes + length + 1;
+        } break;
+        case DBUS_TYPE_SIGNATURE:
+        case DBUS_TYPE_VARIANT: {
+            uint8_t length = *(uint8_t*)(buf->data + buf->count);
+            buf->count += bytes + length + 1;
+        } break;
+        case DBUS_TYPE_ARRAY: {
+            buf->count += bytes;
+        } break;
+        case DBUS_TYPE_STRUCT:
+        case DBUS_TYPE_DICT_ENTRY: {
+            buf->count = dbus_alignment(buf->count, 8);
+        } break;
+        default: break;
     }
 
     return 0;
@@ -509,6 +643,21 @@ int dbus_message_fields_get_size(struct dbus_msg_t msg, uint32_t *bytes) {
         *bytes += dbus_type_size[DBUS_TYPE_BYTE];
         *bytes += dbus_type_size[DBUS_TYPE_VARIANT] + 2;
         *bytes += value_bytes;
+    }
+
+    return 0;
+}
+
+int dbus_message_body_get_size(struct dbus_msg_t msg, uint32_t *bytes) {
+    for (uint32_t i = 0; i < msg.body.count; ++i) {
+        struct dbus_value_t value = msg.body.items[i];
+        if (value.type == DBUS_TYPE_INVALID) continue;
+
+        uint32_t value_bytes = 0;
+        if (dbus_value_get_size(value, &value_bytes) != 0) return -1;
+
+        uint32_t alignment = dbus_type_alignment[value.type];
+        *bytes = dbus_alignment(*bytes, alignment) + value_bytes;
     }
 
     return 0;
@@ -536,6 +685,12 @@ int dbus_message_marshal(struct dbus_msg_t msg, struct dbus_buffer_t *buf) {
     }
 
     buf->count = dbus_alignment(buf->count, 8);
+
+    for (uint32_t i = 0; i < msg.body.count; ++i) {
+        struct dbus_value_t value = msg.body.items[i];
+        if (value.type == DBUS_TYPE_INVALID) continue;
+        if (dbus_value_marshal(value, buf) != 0) return -1;
+    }
 
     return 0;
 }
@@ -572,22 +727,18 @@ int dbus_message_fields_unmarshal(struct dbus_msg_t *msg, struct dbus_buffer_t *
     if (msg->fields_bytes == 0) return -1;
     if (buf->count + msg->fields_bytes > buf->capacity) return -1;
 
-    uint32_t fields_end = buf->count + msg->fields_bytes;
+    uint32_t fields_end = msg->fields_bytes;
 
     while (buf->count < fields_end) {
-        struct dbus_value_t _struct = DBUS_INIT_STRUCT;
         struct dbus_value_t code = DBUS_INIT_BYTE;
-        struct dbus_value_t variant = DBUS_INIT_VARIANT;
         struct dbus_value_t value = {0};
 
-        if (dbus_value_unmarshal(&_struct, buf) != 0) return -1;
+        if (dbus_value_unmarshal_skip(DBUS_TYPE_STRUCT, buf) != 0) return -1;
         if (dbus_value_unmarshal(&code, buf) != 0) return -1;
-        if (dbus_value_unmarshal(&variant, buf) != 0) return -1;
+        if (dbus_value_unmarshal_skip(DBUS_TYPE_VARIANT, buf) != 0) return -1;
 
         value.type = dbus_field_code_type[code.uint8];
         if (dbus_value_unmarshal(&value, buf) != 0) return -1;
-
-        free(variant.string);
         msg->fields[code.uint8] = value;
     }
 
@@ -595,23 +746,39 @@ int dbus_message_fields_unmarshal(struct dbus_msg_t *msg, struct dbus_buffer_t *
 }
 
 int dbus_message_free(struct dbus_msg_t *msg) {
-    for (uint32_t i = 0; i < DBUS_FIELD_CODE_TOTAL; ++i) {
-        struct dbus_value_t *value = &msg->fields[i];
-        if (dbus_value_free(value) != 0) return -1;
+    if (msg->body.buf.data != NULL) {
+        free(msg->body.buf.data);
+        msg->body.buf.data = NULL;
     }
     return 0;
 }
 
-int dbus_send(struct dbus_t *dbus, struct dbus_msg_t msg) {
-    if (dbus_message_fields_get_size(msg, &msg.fields_bytes) != 0) return 1;
+int dbus_send(struct dbus_t *dbus, struct dbus_msg_t msg, struct dbus_msg_t *reply) {
+    if (dbus_message_fields_get_size(msg, &msg.fields_bytes) != 0) return -1;
+    if (dbus_message_body_get_size(msg, &msg.body_bytes) != 0) return -1;
 
     struct dbus_buffer_t buf = {0};
-    buf.capacity = 16 + msg.fields_bytes;
+    buf.capacity = dbus_alignment(16 + msg.fields_bytes, 8) + msg.body_bytes;
     buf.data = malloc(buf.capacity);
 
-    if (dbus_message_marshal(msg, &buf) != 0) return 1;
+    if (dbus_message_marshal(msg, &buf) != 0) return -1;
 
     write(dbus->fd, buf.data, buf.count);
+
+    if (reply != NULL) {
+        do {
+            if (pthread_cond_wait(&dbus->queue.ready, &dbus->queue.mut) != 0) return -1;
+            for (uint32_t i = 0; i < dbus->queue.count; ++i) {
+                struct dbus_msg_t new_msg = dbus->queue.items[i];
+                if (new_msg.fields[DBUS_FIELD_CODE_REPLY_SERIAL].uint32 == msg.serial) {
+                    *reply = new_msg;
+                    goto out;
+                }
+            }
+        } while (true);
+    }
+
+out:
     return 0;
 }
 
@@ -628,22 +795,96 @@ int dbus_receive(struct dbus_t *dbus, struct dbus_msg_t *msg) {
     if (dbus_message_header_unmarshal(msg, &buf_header) != 0) return -1;
 
     struct dbus_buffer_t buf_message = {0};
-    buf_message.capacity = dbus_alignment(msg->body_bytes, 8) + msg->fields_bytes;
+    buf_message.capacity = dbus_alignment(msg->fields_bytes, 8) + msg->body_bytes;
     buf_message.data = malloc(buf_message.capacity);
 
     bytes = read(dbus->fd, buf_message.data, buf_message.capacity);
     if (bytes == -1) goto fail;
     if (dbus_message_fields_unmarshal(msg, &buf_message) != 0) goto fail;
 
-    msg->body.data = buf_message.data;
-    msg->body.count = dbus_alignment(buf_message.count, 8);
-    msg->body.capacity = buf_message.capacity;
+    msg->body.buf.data = buf_message.data;
+    msg->body.buf.count = dbus_alignment(buf_message.count, 8);
+    msg->body.buf.capacity = buf_message.capacity;
 
     return 0;
 
 fail:
     free(buf_message.data);
     return -1;
+}
+
+// Dbus Functions Calls
+
+int dbus_call_hello(struct dbus_t *dbus) {
+    struct dbus_msg_t msg = {0};
+    msg.endian = DBUS_ENDIAN_LITTLE;
+    msg.type = DBUS_MSG_TYPE_METHOD_CALL;
+    msg.flags = 0;
+    msg.version = DBUS_PROTOCOL_VERSION;
+    if (dbus_serial_next(dbus, &msg.serial) != 0) return -1;
+
+    msg.fields[DBUS_FIELD_CODE_PATH] = DBUS_VALUE_PATH("/org/freedesktop/DBus");
+    msg.fields[DBUS_FIELD_CODE_INTERFACE] = DBUS_VALUE_STRING("org.freedesktop.DBus");
+    msg.fields[DBUS_FIELD_CODE_DESTINATION] = DBUS_VALUE_STRING("org.freedesktop.DBus");
+    msg.fields[DBUS_FIELD_CODE_MEMBER] = DBUS_VALUE_STRING("Hello");
+
+    struct dbus_msg_t reply = {0};
+    if (dbus_send(dbus, msg, &reply) != 0) goto fail;
+
+    struct dbus_value_t name = DBUS_INIT_STRING;
+    if (dbus_value_unmarshal(&name, &reply.body.buf) != 0) goto fail;
+
+    dbus->name = strdup(name.string);
+    dbus->name_length = name.uint32;
+
+    dbus_message_free(&reply);
+    return 0;
+
+fail:
+    dbus_message_free(&reply);
+    return -1;
+}
+
+int dbus_call_list_names(struct dbus_t *dbus, struct dbus_msg_t *reply) {
+    struct dbus_msg_t msg = {0};
+    msg.endian = DBUS_ENDIAN_LITTLE;
+    msg.type = DBUS_MSG_TYPE_METHOD_CALL;
+    msg.flags = 0;
+    msg.version = DBUS_PROTOCOL_VERSION;
+    if (dbus_serial_next(dbus, &msg.serial) != 0) return -1;
+
+    msg.fields[DBUS_FIELD_CODE_PATH] = DBUS_VALUE_PATH("/org/freedesktop/DBus");
+    msg.fields[DBUS_FIELD_CODE_INTERFACE] = DBUS_VALUE_STRING("org.freedesktop.DBus");
+    msg.fields[DBUS_FIELD_CODE_DESTINATION] = DBUS_VALUE_STRING("org.freedesktop.DBus");
+    msg.fields[DBUS_FIELD_CODE_MEMBER] = DBUS_VALUE_STRING("ListNames");
+    msg.fields[DBUS_FIELD_CODE_SENDER] = DBUS_VALUE_STRING(dbus->name);
+
+    if (dbus_send(dbus, msg, reply) != 0) return -1;
+
+    return 0;
+}
+
+int dbus_call_get_property(struct dbus_t *dbus, char *path, char *destination, char *interface, char *property, struct dbus_msg_t *reply) {
+    struct dbus_msg_t msg = {0};
+    msg.endian = DBUS_ENDIAN_LITTLE;
+    msg.type = DBUS_MSG_TYPE_METHOD_CALL;
+    msg.flags = 0;
+    msg.version = DBUS_PROTOCOL_VERSION;
+    if (dbus_serial_next(dbus, &msg.serial) != 0) return -1;
+
+    msg.fields[DBUS_FIELD_CODE_PATH] = DBUS_VALUE_PATH(path);
+    msg.fields[DBUS_FIELD_CODE_INTERFACE] = DBUS_VALUE_STRING("org.freedesktop.DBus.Properties");
+    msg.fields[DBUS_FIELD_CODE_DESTINATION] = DBUS_VALUE_STRING(destination);
+    msg.fields[DBUS_FIELD_CODE_MEMBER] = DBUS_VALUE_STRING("Get");
+    msg.fields[DBUS_FIELD_CODE_SENDER] = DBUS_VALUE_STRING(dbus->name);
+    msg.fields[DBUS_FIELD_CODE_SIGNATURE] = DBUS_VALUE_SIGNATURE("ss");
+
+    da_push(msg.body, DBUS_VALUE_STRING(interface));
+    da_push(msg.body, DBUS_VALUE_STRING(property));
+
+    if (dbus_send(dbus, msg, reply) != 0) return -1;
+
+    return 0;
 }
 
 #endif // DBUS_IMPLEMENTATION
