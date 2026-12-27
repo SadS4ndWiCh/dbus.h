@@ -309,6 +309,39 @@ int dbus_call_hello(struct dbus_t *dbus);
 int dbus_call_list_names(struct dbus_t *dbus, struct dbus_msg_t *reply);
 int dbus_call_get_property(struct dbus_t *dbus, char *path, char *destination, char *interface, char *property, struct dbus_msg_t *reply);
 
+enum dbus_match_rule_kind {
+    DBUS_MATCH_RULE_TYPE,
+    DBUS_MATCH_RULE_SENDER,
+    DBUS_MATCH_RULE_INTERFACE,
+    DBUS_MATCH_RULE_MEMBER,
+    DBUS_MATCH_RULE_PATH,
+    DBUS_MATCH_RULE_DESTINATION,
+    DBUS_MATCH_RULE_TOTAL
+};
+
+char *dbus_match_rule_label[] = {
+    [DBUS_MATCH_RULE_TYPE] = "type",
+    [DBUS_MATCH_RULE_SENDER] = "sender",
+    [DBUS_MATCH_RULE_INTERFACE] = "interface",
+    [DBUS_MATCH_RULE_MEMBER] = "member",
+    [DBUS_MATCH_RULE_PATH] = "path",
+    [DBUS_MATCH_RULE_DESTINATION] = "destination",
+};
+
+struct dbus_match_rule {
+    enum dbus_match_rule_kind kind;
+    char *value;
+};
+
+struct dbus_match_rules {
+    struct dbus_match_rule *items;
+    uint32_t count;
+    uint32_t capacity;
+};
+
+int dbus_call_match_rule_add(struct dbus_t *dbus, struct dbus_match_rules rules, struct dbus_msg_t *reply);
+int dbus_call_match_rule_remove(struct dbus_t *dbus, struct dbus_match_rules rules, struct dbus_msg_t *reply);
+
 #define DBUS_VALUE_BYTE(value) ((struct dbus_value_t) { .type = DBUS_TYPE_BYTE, .uint8 = (value) })
 #define DBUS_VALUE_UINT32(value) ((struct dbus_value_t) { .type = DBUS_TYPE_UINT32, .uint32 = (value) })
 #define DBUS_VALUE_PATH(path) ((struct dbus_value_t) { .type = DBUS_TYPE_OBJECT_PATH, .string = path, .uint32 = strlen(path) })
@@ -884,6 +917,70 @@ int dbus_call_get_property(struct dbus_t *dbus, char *path, char *destination, c
 
     if (dbus_send(dbus, msg, reply) != 0) return -1;
 
+    return 0;
+}
+
+int dbus_call_match_rule_add(struct dbus_t *dbus, struct dbus_match_rules rules, struct dbus_msg_t *reply) {
+    struct dbus_msg_t msg = {0};
+    msg.endian = DBUS_ENDIAN_LITTLE;
+    msg.type = DBUS_MSG_TYPE_METHOD_CALL;
+    msg.flags = 0;
+    msg.version = DBUS_PROTOCOL_VERSION;
+    if (dbus_serial_next(dbus, &msg.serial) != 0) return -1;
+
+    msg.fields[DBUS_FIELD_CODE_PATH] = DBUS_VALUE_PATH("/org/freedesktop/DBus");
+    msg.fields[DBUS_FIELD_CODE_INTERFACE] = DBUS_VALUE_STRING("org.freedesktop.DBus");
+    msg.fields[DBUS_FIELD_CODE_DESTINATION] = DBUS_VALUE_STRING("org.freedesktop.DBus");
+    msg.fields[DBUS_FIELD_CODE_MEMBER] = DBUS_VALUE_STRING("AddMatch");
+    msg.fields[DBUS_FIELD_CODE_SENDER] = DBUS_VALUE_STRING(dbus->name);
+    msg.fields[DBUS_FIELD_CODE_SIGNATURE] = DBUS_VALUE_SIGNATURE("s");
+
+    char tmp[2048] = {0};
+    for (uint32_t i = 0; i < rules.count; ++i) {
+        struct dbus_match_rule rule = rules.items[i];
+        strcat(tmp, dbus_match_rule_label[rule.kind]);
+        strcat(tmp, "='");
+        strcat(tmp, rule.value);
+        strcat(tmp, "'");
+
+        if (i < rules.count - 1) strcat(tmp, ",");
+    }
+
+    da_push(msg.body, DBUS_VALUE_STRING(tmp));
+
+    if (dbus_send(dbus, msg, reply) != 0) return -1;
+    return 0;
+}
+
+int dbus_call_match_rule_remove(struct dbus_t *dbus, struct dbus_match_rules rules, struct dbus_msg_t *reply) {
+    struct dbus_msg_t msg = {0};
+    msg.endian = DBUS_ENDIAN_LITTLE;
+    msg.type = DBUS_MSG_TYPE_METHOD_CALL;
+    msg.flags = 0;
+    msg.version = DBUS_PROTOCOL_VERSION;
+    if (dbus_serial_next(dbus, &msg.serial) != 0) return -1;
+
+    msg.fields[DBUS_FIELD_CODE_PATH] = DBUS_VALUE_PATH("/org/freedesktop/DBus");
+    msg.fields[DBUS_FIELD_CODE_INTERFACE] = DBUS_VALUE_STRING("org.freedesktop.DBus");
+    msg.fields[DBUS_FIELD_CODE_DESTINATION] = DBUS_VALUE_STRING("org.freedesktop.DBus");
+    msg.fields[DBUS_FIELD_CODE_MEMBER] = DBUS_VALUE_STRING("RemoveMatch");
+    msg.fields[DBUS_FIELD_CODE_SENDER] = DBUS_VALUE_STRING(dbus->name);
+    msg.fields[DBUS_FIELD_CODE_SIGNATURE] = DBUS_VALUE_SIGNATURE("s");
+
+    char tmp[2048] = {0};
+    for (uint32_t i = 0; i < rules.count; ++i) {
+        struct dbus_match_rule rule = rules.items[i];
+        strcat(tmp, dbus_match_rule_label[rule.kind]);
+        strcat(tmp, "='");
+        strcat(tmp, rule.value);
+        strcat(tmp, "'");
+
+        if (i < rules.count - 1) strcat(tmp, ",");
+    }
+
+    da_push(msg.body, DBUS_VALUE_STRING(tmp));
+
+    if (dbus_send(dbus, msg, reply) != 0) return -1;
     return 0;
 }
 
