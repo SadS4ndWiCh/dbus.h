@@ -27,16 +27,16 @@ struct players_info {
     uint32_t capacity;
 };
 
-static int dbus_setup(struct dbus_t *dbus, pthread_t *worker) {
+static int dbus_setup(struct dbus *dbus, pthread_t *worker) {
     if (dbus_init(dbus, "/run/user/1000/bus") != 0) return -1;
     if (pthread_create(worker, NULL, dbus_worker, dbus) != 0) return -1;
     if (dbus_call_hello(dbus) != 0) return -1;
     return 0;
 }
 
-static int dbus_free(struct dbus_t *dbus, pthread_t *worker) {
+static int dbus_free(struct dbus *dbus, pthread_t *worker) {
     for (uint32_t i = 0; i < dbus->signals.count; ++i) {
-        struct dbus_signal_t signal = dbus->signals.items[i];
+        struct dbus_signal signal = dbus->signals.items[i];
         if (dbus_signal_remove(dbus, signal) != 0) {
             fprintf(stderr, "error: dbus_signal_remove: failed to remove signal '%s'\n", signal.member);
         }
@@ -48,8 +48,8 @@ static int dbus_free(struct dbus_t *dbus, pthread_t *worker) {
     return 0;
 }
 
-static int get_all_players(struct dbus_t *dbus, struct players_info *players) {
-    struct dbus_string_array_t names = {0};
+static int get_all_players(struct dbus *dbus, struct players_info *players) {
+    struct dbus_string_array names = {0};
     if (mpris_player_all(dbus, &names) != 0) goto fail;
 
     for (uint32_t i = 0; i < names.count; ++i) {
@@ -63,7 +63,7 @@ fail:
     return -1;
 }
 
-static int fetch_player_metadata(struct dbus_t *dbus, struct player_info *info) {
+static int fetch_player_metadata(struct dbus *dbus, struct player_info *info) {
     struct mpris_metadata metadata = {0};
     if (mpris_player_metadata(dbus, info->name, &metadata) != 0) goto out;
     
@@ -91,17 +91,17 @@ static void on_music_update(struct dbus_signal_data *data) {
     fetch_player_metadata(data->dbus, data->data);
 }
 
-static int create_players_signals(struct dbus_t *dbus, struct players_info *players) {
+static int create_players_signals(struct dbus *dbus, struct players_info *players) {
     for (uint32_t i = 0; i < players->count; ++i) {
         struct player_info *info = &players->items[i];
 
-        struct dbus_msg_t owner = {0};
+        struct dbus_msg owner = {0};
         if (dbus_call_get_name_owner(dbus, info->name, &owner) != 0) return -1;
 
-        struct dbus_value_t unique_name = DBUS_INIT_STRING;
+        struct dbus_value unique_name = DBUS_INIT_STRING;
         if (dbus_value_unmarshal(&unique_name, &owner.body.buf) != 0) return -1;
 
-        struct dbus_signal_t signal = {
+        struct dbus_signal signal = {
             .sender = strdup(unique_name.string),
             .interface = "org.freedesktop.DBus.Properties",
             .member = "PropertiesChanged",
@@ -119,7 +119,7 @@ static int create_players_signals(struct dbus_t *dbus, struct players_info *play
 int main(void) {
     signal(SIGINT, signal_handler);
 
-    struct dbus_t dbus = {0};
+    struct dbus dbus = {0};
     pthread_t worker = {0};
     if (dbus_setup(&dbus, &worker) != 0) goto fail;
 

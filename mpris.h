@@ -9,9 +9,9 @@ struct mpris_metadata {
     char *url;
     char *album;
     char *art_url;
-    struct dbus_string_array_t artist;
-    struct dbus_string_array_t album_artists;
-    struct dbus_string_array_t genres;
+    struct dbus_string_array artist;
+    struct dbus_string_array album_artists;
+    struct dbus_string_array genres;
     uint64_t length;
     uint32_t track_number;
     uint32_t use_count;
@@ -23,22 +23,22 @@ char *MPRIS_PREFIX = "org.mpris.MediaPlayer2";
 char *MPRIS_PATH = "/org/mpris/MediaPlayer2";
 char *MPRIS_PLAYER_INTERFACE = "org.mpris.MediaPlayer2.Player";
 
-int mpris_player_all(struct dbus_t *dbus, struct dbus_string_array_t *list);
-int mpris_player_playing(struct dbus_t *dbus, char *player);
-int mpris_player_metadata(struct dbus_t *dbus, char *player, struct mpris_metadata *data);
+int mpris_player_all(struct dbus *dbus, struct dbus_string_array *list);
+int mpris_player_playing(struct dbus *dbus, char *player);
+int mpris_player_metadata(struct dbus *dbus, char *player, struct mpris_metadata *data);
 
 // Helpers
 
-int mpris_consume_string_array(struct dbus_string_array_t *arr, struct dbus_buffer_t *buf);
+int mpris_consume_string_array(struct dbus_string_array *arr, struct dbus_buffer *buf);
 
 #if defined(MPRIS_IMPLEMENTATION)
-int mpris_consume_string_array(struct dbus_string_array_t *arr, struct dbus_buffer_t *buf) {
-    struct dbus_value_t array = DBUS_INIT_ARRAY;
+int mpris_consume_string_array(struct dbus_string_array *arr, struct dbus_buffer *buf) {
+    struct dbus_value array = DBUS_INIT_ARRAY;
     if (dbus_value_unmarshal(&array, buf) != 0) return -1;
 
     uint32_t end = buf->count + array.uint32;
     while (buf->count < end) {
-        struct dbus_value_t string = DBUS_INIT_STRING;
+        struct dbus_value string = DBUS_INIT_STRING;
         if (dbus_value_unmarshal(&string, buf) != 0) return -1;
         da_push(*arr, strdup(string.string));
     }
@@ -46,13 +46,13 @@ int mpris_consume_string_array(struct dbus_string_array_t *arr, struct dbus_buff
     return 0;
 }
 
-int mpris_player_all(struct dbus_t *dbus, struct dbus_string_array_t *list) {
-    struct dbus_msg_t names = {0};
+int mpris_player_all(struct dbus *dbus, struct dbus_string_array *list) {
+    struct dbus_msg names = {0};
     if (dbus_call_list_names(dbus, &names) != 0) goto fail;
     if (dbus_value_unmarshal_skip(DBUS_TYPE_ARRAY, &names.body.buf) != 0) goto fail;
 
     while (names.body.buf.count < names.body.buf.capacity) {
-        struct dbus_value_t name = DBUS_INIT_STRING;
+        struct dbus_value name = DBUS_INIT_STRING;
         if (dbus_value_unmarshal(&name, &names.body.buf) != 0) goto fail;
         if (strncmp(MPRIS_PREFIX, name.string, strlen(MPRIS_PREFIX)) != 0) continue;
         da_push(*list, strdup(name.string));
@@ -66,12 +66,12 @@ fail:
     return -1;
 }
 
-int mpris_player_playing(struct dbus_t *dbus, char *player) {
-    struct dbus_msg_t property = {0};
+int mpris_player_playing(struct dbus *dbus, char *player) {
+    struct dbus_msg property = {0};
     if (dbus_call_get_property(dbus, MPRIS_PATH, player, MPRIS_PLAYER_INTERFACE, "PlaybackStatus", &property) != 0) goto fail;
     if (dbus_value_unmarshal_skip(DBUS_TYPE_VARIANT, &property.body.buf) != 0) goto fail;
 
-    struct dbus_value_t status = DBUS_INIT_STRING;
+    struct dbus_value status = DBUS_INIT_STRING;
     if (dbus_value_unmarshal(&status, &property.body.buf) != 0) goto fail;
     if (strcmp("Playing", status.string) != 0) goto fail;
 
@@ -84,14 +84,14 @@ fail:
 }
 
 // TODO: accepts which fields wants to prevent unnecessary allocations
-int mpris_player_metadata(struct dbus_t *dbus, char *player, struct mpris_metadata *data) {
-    struct dbus_msg_t metadata = {0};
+int mpris_player_metadata(struct dbus *dbus, char *player, struct mpris_metadata *data) {
+    struct dbus_msg metadata = {0};
     if (dbus_call_get_property(dbus, MPRIS_PATH, player, MPRIS_PLAYER_INTERFACE, "Metadata", &metadata) != 0) goto fail;
     if (dbus_value_unmarshal_skip(DBUS_TYPE_VARIANT, &metadata.body.buf) != 0) goto fail;
     if (dbus_value_unmarshal_skip(DBUS_TYPE_ARRAY, &metadata.body.buf) != 0) goto fail;
 
-    struct dbus_value_t key = DBUS_INIT_STRING;
-    struct dbus_value_t value = {0};
+    struct dbus_value key = DBUS_INIT_STRING;
+    struct dbus_value value = {0};
 
     while (metadata.body.buf.count < metadata.body.buf.capacity) {
         if (dbus_value_unmarshal_skip(DBUS_TYPE_STRUCT, &metadata.body.buf) != 0) goto fail;

@@ -42,7 +42,7 @@ void signal_handler(int sig) {
 int main(void) {
     signal(SIGINT, signal_handler);
 
-    struct dbus_t dbus = {0};
+    struct dbus dbus = {0};
     pthread_t worker = {0};
 
     if (dbus_init(&dbus, "/run/user/1000/bus") != 0) goto out;
