@@ -1,77 +1,79 @@
 # dbus.h
 
-A minimal DBUS implementation written in C from scratch with ZERO dependencies, 
-built as header files only. (not single header file for now).
+A minimal, header-only D-Bus implementation written from scratch in C with ZERO dependencies.
+
+> This is a toy project, so it doesn't handle every edge case yet.
 
 ## features
 
-- Connect and auth to DBUS socket
-- Send messages
-- Parse replies
-- Single sync blocked thread
+- Connect to a D-Bus socket
+- Marshal and unmarshal D-Bus messages
+- Send and receive messages
+- Wait for replies in a thread-safe manner
+- Dispatch incoming signals through the event loop
 
-## minimal example
+## usage
 
-Initialize:
+Copy `dbus.h` into your project and define `DBUS_IMPLEMENTATION` before including 
+it in exactly one source file.
 
 ```c
 #define DBUS_IMPLEMENTATION
 #include "dbus.h"
-
-DBUS dbus = {0};
-
-if (!DBUS_init(&dbus)) exit(EXIT_FAILURE);
-if (!DBUS_auth(&dbus)) exit(EXIT_FAILURE);
-if (!DBUS_hello(&dbus)) exit(EXIT_FAILURE);
 ```
 
-Send message:
+In all other source files, simply include `dbus.h`.
+
+## minimal example
 
 ```c
-DBUS_Msg msg = {0};
-msg.header.endianness = DBUS_ENDIAN_LITTLE;
-msg.header.type = DBUS_MSG_TYPE_METHOD_CALL;
-msg.header.flags = DBUS_MSG_FLAG_NO_REPLY_EXPECTED;
-msg.header.version = DBUS_PROTOCOL_VERSION;
-msg.header.serial = DBUS_get_serial();
+#include <signal.h>
 
-DBUS_Msg_Field fields[] = {
-    DBUS_FIELD_PATH("/org/mpris/MediaPlayer2"),
-    DBUS_FIELD_INTERFACE("org.mpris.MediaPlayer2.Player"),
-    DBUS_FIELD_DESTINATION("org.mpris.MediaPlayer2.cmus"),
-    DBUS_FIELD_MEMBER("Next"),
-    DBUS_FIELD_SENDER(dbus->name.data)
-};
+#define DBUS_IMPLEMENTATION
+#include "dbus.h"
 
-msg.fields.items = (DBUS_Msg_Field*) &fields;
-msg.fields.count = ARRAY_LEN(fields);
-msg.fields.capacity = msg.fields.count;
+volatile sig_atomic_t g_running = 1;
 
-DBUS_msg_send(dbus, msg);
-```
-
-Receive message:
-
-```c
-DBUS_Msg reply = {0};
-if (!DBUS_msg_recv(dbus, &reply)) exit(EXIT_FAILURE);
-
-uint32_t reply_serial = 0;
-for (uint8_t i = 0; i < reply.fields.count; ++i) {
-    DBUS_Msg_Field field = reply.fields.items[i];
-    if (field.code == DBUS_MSG_FIELD_CODE_REPLY_SERIAL) {
-        reply_serial = field.value.uint32;
-        break;
-    }
+void signal_handler(int sig) {
+    (void) sig;
+    g_running = 0;
 }
 
-// Parse based in the serial
-// `reply.body` is a byte array of `reply.header.length` length
-// Use `DBUS_parse_type_value` to iteratively parse values until reach the end
+void *worker_fn(void *arg) {
+    dbus_worker(arg);
+    return NULL;
+}
+
+int main(void) {
+    signal(SIGINT, signal_handler);
+
+    struct dbus_t dbus = {0};
+    pthread_t worker = {0};
+
+    if (dbus_init(&dbus, "/run/user/1000/bus") != 0) goto out;
+    if (pthread_create(&worker, NULL, worker_fn, &dbus) != 0) goto out;
+    if (dbus_call_hello(&dbus) != 0) goto out;
+
+    while (g_running) {
+        dbus_handle_ready_signals(&dbus);
+        sleep(1);
+    }
+
+out:
+    if (pthread_cancel(worker) != 0) return -1;
+    if (pthread_join(worker, NULL) != 0) return -1;
+
+    close(dbus.fd);
+    return 0;
+}
 ```
 
-View in the files:
+Compile and run:
 
-- [main.c](./main.c)
-- [mpris.h](./mpris.h)
-- [dbus-methods.h](./dbus-methods.h)
+```sh
+$ cc -o nob nob.c
+$ ./nob
+$ ./bin/dbus
+```
+
+> The session bus socket path may vary depending on your system and user ID.
