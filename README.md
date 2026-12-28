@@ -39,11 +39,6 @@ void signal_handler(int sig) {
     g_running = 0;
 }
 
-void *worker_fn(void *arg) {
-    dbus_worker(arg);
-    return NULL;
-}
-
 int main(void) {
     signal(SIGINT, signal_handler);
 
@@ -51,7 +46,7 @@ int main(void) {
     pthread_t worker = {0};
 
     if (dbus_init(&dbus, "/run/user/1000/bus") != 0) goto out;
-    if (pthread_create(&worker, NULL, worker_fn, &dbus) != 0) goto out;
+    if (pthread_create(&worker, NULL, dbus_worker, &dbus) != 0) goto out;
     if (dbus_call_hello(&dbus) != 0) goto out;
 
     while (g_running) {
@@ -67,6 +62,7 @@ out:
     return 0;
 }
 ```
+> Check the `main.c` file to view an example to get music metadata with `mpris.h`
 
 Compile and run:
 
