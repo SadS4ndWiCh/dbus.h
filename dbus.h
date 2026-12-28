@@ -874,6 +874,10 @@ int dbus_message_free(struct dbus_msg_t *msg) {
         free(msg->body.buf.data);
         msg->body.buf.data = NULL;
     }
+    if (msg->body.items != NULL) {
+        free(msg->body.items);
+        msg->body.items = NULL;
+    }
     return 0;
 }
 
@@ -898,6 +902,7 @@ int dbus_send(struct dbus_t *dbus, struct dbus_msg_t msg, struct dbus_msg_t *rep
     }
 
     write(dbus->fd, buf.data, buf.count);
+    free(buf.data);
 
     if (reply != NULL) {
         pthread_mutex_lock(&dbus->mut);
