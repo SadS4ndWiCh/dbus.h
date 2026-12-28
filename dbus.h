@@ -291,6 +291,7 @@ struct dbus_signals_ready_t {
 struct dbus_signal_data {
     struct dbus_t *dbus;
     struct dbus_msg_t msg;
+    void *data;
 };
 
 struct dbus_t {
@@ -514,7 +515,8 @@ int dbus_handle_ready_signals(struct dbus_t *dbus) {
         struct dbus_signal_t signal = dbus->signals.items[received.signal_index];
         struct dbus_signal_data data = {
             .dbus = dbus,
-            .msg = received.msg
+            .msg = received.msg,
+            .data = signal.data
         };
         pthread_mutex_unlock(&dbus->mut);
         signal.handler(&data);
@@ -888,6 +890,7 @@ int dbus_send(struct dbus_t *dbus, struct dbus_msg_t msg, struct dbus_msg_t *rep
     struct dbus_buffer_t buf = {0};
     buf.capacity = dbus_alignment(16 + msg.fields_bytes, 8) + msg.body_bytes;
     buf.data = malloc(buf.capacity);
+    memset(buf.data, 0, buf.capacity);
 
     if (dbus_message_marshal(msg, &buf) != 0) return -1;
 
