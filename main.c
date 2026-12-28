@@ -1,11 +1,20 @@
 #include <stdio.h>
-#include <unistd.h>
+#include <signal.h>
 
 #define DBUS_IMPLEMENTATION
 #include "dbus.h"
 
 #define MPRIS_IMPLEMENTATION
 #include "mpris.h"
+
+static volatile sig_atomic_t g_running = true;
+
+void signal_handler(int sig) {
+    switch (sig) {
+        case SIGINT: g_running = false; break;
+        default: exit(sig);
+    }
+}
 
 struct player_info {
     char *name;
@@ -18,14 +27,14 @@ struct players_info {
     uint32_t capacity;
 };
 
-void *worker_fn(struct dbus_t *dbus) {
+void *worker_fn(void *dbus) {
     dbus_worker(dbus);
     return NULL;
 }
 
 static int dbus_setup(struct dbus_t *dbus, pthread_t *worker) {
     if (dbus_init(dbus, "/run/user/1000/bus") != 0) return -1;
-    if (pthread_create(worker, NULL, (void*) worker_fn, dbus) != 0) return -1;
+    if (pthread_create(worker, NULL, worker_fn, dbus) != 0) return -1;
     if (dbus_call_hello(dbus) != 0) return -1;
     return 0;
 }
@@ -113,6 +122,8 @@ static int create_players_signals(struct dbus_t *dbus, struct players_info *play
 }
 
 int main(void) {
+    signal(SIGINT, signal_handler);
+
     struct dbus_t dbus = {0};
     pthread_t worker = {0};
     if (dbus_setup(&dbus, &worker) != 0) goto fail;
@@ -127,7 +138,7 @@ int main(void) {
 
     printf("\e[s");
     fflush(stdout);
-    while (true) {
+    while (g_running) {
         dbus_handle_ready_signals(&dbus);
 
         printf("\e[u");
