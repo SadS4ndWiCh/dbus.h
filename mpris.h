@@ -83,6 +83,7 @@ fail:
     return -1;
 }
 
+// TODO: accepts which fields wants to prevent unnecessary allocations
 int mpris_player_metadata(struct dbus_t *dbus, char *player, struct mpris_metadata *data) {
     struct dbus_msg_t metadata = {0};
     if (dbus_call_get_property(dbus, MPRIS_PATH, player, MPRIS_PLAYER_INTERFACE, "Metadata", &metadata) != 0) goto fail;
