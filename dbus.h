@@ -288,6 +288,11 @@ struct dbus_signals_ready_t {
     uint32_t capacity;
 };
 
+struct dbus_signal_data {
+    struct dbus_t *dbus;
+    struct dbus_msg_t msg;
+};
+
 struct dbus_t {
     int fd;
     uint32_t serial;
@@ -304,6 +309,9 @@ uint32_t dbus_alignment(uint32_t operand, uint8_t base);
 int dbus_init(struct dbus_t *dbus, const char *path);
 int dbus_serial_next(struct dbus_t *dbus, uint32_t *serial);
 int dbus_worker(struct dbus_t *dbus);
+int dbus_handle_reply(struct dbus_t *dbus, struct dbus_msg_t msg);
+int dbus_handle_signal(struct dbus_t *dbus, struct dbus_msg_t msg);
+int dbus_handle_ready_signals(struct dbus_t *dbus);
 
 int dbus_type_get_size(dbus_type_t type, uint32_t *bytes);
 
@@ -443,49 +451,78 @@ int dbus_worker(struct dbus_t *dbus) {
         switch (msg.type) {
             case DBUS_MSG_TYPE_METHOD_RETURN:
             case DBUS_MSG_TYPE_ERROR: {
-                uint32_t serial = msg.fields[DBUS_FIELD_CODE_REPLY_SERIAL].uint32;
-                uint8_t found = 0;
-
-                pthread_mutex_lock(&dbus->mut);
-                for (uint32_t i = 0; i < dbus->pendings.count; ++i) {
-                    struct dbus_pending_t *pending = dbus->pendings.items[i];
-                    if (pending->serial == serial) {
-                        found = 1;
-                        *pending->reply = msg;
-                        pending->completed = true;
-                        pthread_cond_signal(&pending->cond);
-                        break;
-                    }
-                }
-                if (found == 0) dbus_message_free(&msg);
-                pthread_mutex_unlock(&dbus->mut);
+                dbus_handle_reply(dbus, msg);
             } break;
             case DBUS_MSG_TYPE_SIGNAL: {
-                uint8_t found = 0;
-                pthread_mutex_lock(&dbus->mut);
-                for (uint32_t i = 0; i < dbus->signals.count; ++i) {
-                    struct dbus_signal_t signal = dbus->signals.items[i];
-                    if (strcmp(signal.sender, msg.fields[DBUS_FIELD_CODE_SENDER].string) != 0) continue;
-                    if (strcmp(signal.interface, msg.fields[DBUS_FIELD_CODE_INTERFACE].string) != 0) continue;
-                    if (strcmp(signal.member, msg.fields[DBUS_FIELD_CODE_MEMBER].string) != 0) continue;
-
-                    found = 1;
-
-                    struct dbus_signal_received_t received = {0};
-                    received.msg = msg;
-                    received.signal_index = i;
-                    da_push(dbus->signals_ready, received);
-
-                    break;
-                }
-
-                if (found == 0) dbus_message_free(&msg);
-                pthread_mutex_unlock(&dbus->mut);
+                dbus_handle_signal(dbus, msg);
             } break;
             default: dbus_message_free(&msg);
         }
     }
 
+    return 0;
+}
+
+int dbus_handle_reply(struct dbus_t *dbus, struct dbus_msg_t msg) {
+    uint32_t serial = msg.fields[DBUS_FIELD_CODE_REPLY_SERIAL].uint32;
+    uint8_t found = 0;
+
+    pthread_mutex_lock(&dbus->mut);
+    for (uint32_t i = 0; i < dbus->pendings.count; ++i) {
+        struct dbus_pending_t *pending = dbus->pendings.items[i];
+        if (pending->serial == serial) {
+            found = 1;
+            *pending->reply = msg;
+            pending->completed = true;
+            pthread_cond_signal(&pending->cond);
+            break;
+        }
+    }
+    if (found == 0) dbus_message_free(&msg);
+    pthread_mutex_unlock(&dbus->mut);
+    return 0;
+}
+
+int dbus_handle_signal(struct dbus_t *dbus, struct dbus_msg_t msg) {
+    uint8_t found = 0;
+    pthread_mutex_lock(&dbus->mut);
+    for (uint32_t i = 0; i < dbus->signals.count; ++i) {
+        struct dbus_signal_t signal = dbus->signals.items[i];
+        if (strcmp(signal.sender, msg.fields[DBUS_FIELD_CODE_SENDER].string) != 0) continue;
+        if (strcmp(signal.interface, msg.fields[DBUS_FIELD_CODE_INTERFACE].string) != 0) continue;
+        if (strcmp(signal.member, msg.fields[DBUS_FIELD_CODE_MEMBER].string) != 0) continue;
+
+        found = 1;
+
+        struct dbus_signal_received_t received = {0};
+        received.msg = msg;
+        received.signal_index = i;
+        da_push(dbus->signals_ready, received);
+
+        break;
+    }
+
+    if (found == 0) dbus_message_free(&msg);
+    pthread_mutex_unlock(&dbus->mut);
+    return 0;
+}
+
+int dbus_handle_ready_signals(struct dbus_t *dbus) {
+    pthread_mutex_lock(&dbus->mut);
+    for (uint32_t i = 0; i < dbus->signals_ready.count; ++i) {
+        struct dbus_signal_received_t received = dbus->signals_ready.items[i];
+        struct dbus_signal_t signal = dbus->signals.items[received.signal_index];
+        struct dbus_signal_data data = {
+            .dbus = dbus,
+            .msg = received.msg
+        };
+        pthread_mutex_unlock(&dbus->mut);
+        signal.handler(&data);
+        pthread_mutex_lock(&dbus->mut);
+        dbus_message_free(&received.msg);
+    }
+    dbus->signals_ready.count = 0;
+    pthread_mutex_unlock(&dbus->mut);
     return 0;
 }
 
