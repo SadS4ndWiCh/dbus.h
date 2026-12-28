@@ -1,6 +1,7 @@
 #ifndef __DBUS_PROTOCOL_H
 #define __DBUS_PROTOCOL_H
 
+#include <stdio.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <unistd.h>
