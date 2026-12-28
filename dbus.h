@@ -307,10 +307,10 @@ struct dbus_t {
 };
 
 uint32_t dbus_alignment(uint32_t operand, uint8_t base);
+void* dbus_worker(void *data);
 
 int dbus_init(struct dbus_t *dbus, const char *path);
 int dbus_serial_next(struct dbus_t *dbus, uint32_t *serial);
-int dbus_worker(struct dbus_t *dbus);
 int dbus_handle_reply(struct dbus_t *dbus, struct dbus_msg_t msg);
 int dbus_handle_signal(struct dbus_t *dbus, struct dbus_msg_t msg);
 int dbus_handle_ready_signals(struct dbus_t *dbus);
@@ -442,12 +442,14 @@ int dbus_init(struct dbus_t *dbus, const char *path) {
     return 0;
 }
 
-int dbus_worker(struct dbus_t *dbus) {
+void* dbus_worker(void *data) {
+    struct dbus_t *dbus = data;
+
     while (true) {
         struct dbus_msg_t msg = {0};
         if (dbus_receive(dbus, &msg) != 0) {
             dbus_message_free(&msg);
-            return -1;
+            break;
         }
 
         switch (msg.type) {
@@ -462,7 +464,7 @@ int dbus_worker(struct dbus_t *dbus) {
         }
     }
 
-    return 0;
+    return NULL;
 }
 
 int dbus_handle_reply(struct dbus_t *dbus, struct dbus_msg_t msg) {

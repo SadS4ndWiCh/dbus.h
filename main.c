@@ -27,14 +27,9 @@ struct players_info {
     uint32_t capacity;
 };
 
-void *worker_fn(void *dbus) {
-    dbus_worker(dbus);
-    return NULL;
-}
-
 static int dbus_setup(struct dbus_t *dbus, pthread_t *worker) {
     if (dbus_init(dbus, "/run/user/1000/bus") != 0) return -1;
-    if (pthread_create(worker, NULL, worker_fn, dbus) != 0) return -1;
+    if (pthread_create(worker, NULL, dbus_worker, dbus) != 0) return -1;
     if (dbus_call_hello(dbus) != 0) return -1;
     return 0;
 }
