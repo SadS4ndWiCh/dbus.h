@@ -64,25 +64,14 @@ fail:
 }
 
 static int fetch_player_metadata(struct dbus *dbus, struct player_info *info) {
+    mpris_metadata_bitset_t fields = 0;
+    fields |= MPRIS_METADATA_TITLE;
+
     struct mpris_metadata metadata = {0};
-    if (mpris_player_metadata(dbus, info->name, &metadata) != 0) goto out;
+    if (mpris_player_metadata(dbus, info->name, fields, &metadata) != 0) return -1;
     
     if (info->music_title != NULL) free(info->music_title);
     info->music_title = metadata.title;
-
-out:
-    if (metadata.track_id != NULL) free(metadata.track_id);
-    if (metadata.url != NULL) free(metadata.url);
-    if (metadata.album != NULL) free(metadata.album);
-    if (metadata.art_url != NULL) free(metadata.art_url);
-
-    for (uint32_t i = 0; i < metadata.artist.count; ++i) free(metadata.artist.items[i]);
-    for (uint32_t i = 0; i < metadata.album_artists.count; ++i) free(metadata.album_artists.items[i]);
-    for (uint32_t i = 0; i < metadata.genres.count; ++i) free(metadata.genres.items[i]);
-
-    if (metadata.artist.items != NULL) free(metadata.artist.items);
-    if (metadata.album_artists.items != NULL) free(metadata.album_artists.items);
-    if (metadata.genres.items != NULL) free(metadata.genres.items);
 
     return 0;
 }
