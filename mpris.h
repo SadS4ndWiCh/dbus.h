@@ -37,13 +37,70 @@ struct mpris_metadata {
     uint32_t audio_bpm;
 };
 
+enum mpris_playback_status {
+    MPRIS_PLAYBACK_STATUS_UNKNOWN,
+    MPRIS_PLAYBACK_STATUS_PLAYING,
+    MPRIS_PLAYBACK_STATUS_PAUSED,
+    MPRIS_PLAYBACK_STATUS_STOPPED
+};
+
+enum mpris_loop_status {
+    MPRIS_LOOP_STATUS_UNKNOWN,
+    MPRIS_LOOP_STATUS_NONE,
+    MPRIS_LOOP_STATUS_TRACK,
+    MPRIS_LOOP_STATUS_PLAYLIST,
+};
+
+enum mpris_prop_op {
+    MPRIS_PROP_OP_GET,
+    MPRIS_PROP_OP_SET,
+};
+
+enum mpris_permission {
+    MPRIS_PERMISSION_NEXT,
+    MPRIS_PERMISSION_PREV,
+    MPRIS_PERMISSION_PLAY,
+    MPRIS_PERMISSION_PAUSE,
+    MPRIS_PERMISSION_SEEK,
+    MPRIS_PERMISSION_CONTROL,
+    MPRIS_PERMISSION_TOTAL,
+};
+
+char *mpris_permission_label[] = {
+    [MPRIS_PERMISSION_NEXT]    = "CanGoNext",
+    [MPRIS_PERMISSION_PREV]    = "CanGoPrev",
+    [MPRIS_PERMISSION_PLAY]    = "CanPlay",
+    [MPRIS_PERMISSION_PAUSE]   = "CanPause",
+    [MPRIS_PERMISSION_SEEK]    = "CanSeek",
+    [MPRIS_PERMISSION_CONTROL] = "CanSeek",
+};
+static_assert(MPRIS_PERMISSION_TOTAL == 6, "Total of MPRIS permissions change from 6");
+
+char *mpris_loop_status_label[] = {
+    [MPRIS_LOOP_STATUS_NONE]     = "None",
+    [MPRIS_LOOP_STATUS_TRACK]    = "Track",
+    [MPRIS_LOOP_STATUS_PLAYLIST] = "Playlist",
+};
+
 char *MPRIS_PREFIX = "org.mpris.MediaPlayer2";
 char *MPRIS_PATH = "/org/mpris/MediaPlayer2";
+char *MPRIS_DEFAULT_INTERFACE = "org.mpris.MediaPlayer2";
 char *MPRIS_PLAYER_INTERFACE = "org.mpris.MediaPlayer2.Player";
+char *MPRIS_TRACKLIST_INTERFACE = "org.mpris.MediaPlayer2.TrackList";
+char *MPRIS_PLAYLISTS_INTERFACE = "org.mpris.MediaPlayer2.Playlists";
 
 int mpris_player_all(struct dbus *dbus, struct dbus_string_array *list);
 int mpris_player_playing(struct dbus *dbus, char *player);
 int mpris_player_metadata(struct dbus *dbus, char *player, mpris_metadata_bitset_t fields, struct mpris_metadata *data);
+int mpris_player_playback_status(struct dbus *dbus, char *player, enum mpris_playback_status *status);
+int mpris_player_loop_status(struct dbus *dbus, char *player, enum mpris_loop_status *status);
+int mpris_player_position(struct dbus *dbus, char *player, uint64_t *position);
+int mpris_player_volume(struct dbus *dbus, char *player, double *volume);
+
+int mpris_player_set_loop_status(struct dbus *dbus, char *player, enum mpris_loop_status status);
+int mpris_player_set_volume(struct dbus *dbus, char *player, double volume);
+
+int mpris_player_can(struct dbus *dbus, char *player, enum mpris_permission permission, bool *can);
 
 // Helpers
 
@@ -251,6 +308,158 @@ int mpris_player_metadata(struct dbus *dbus, char *player, mpris_metadata_bitset
 
 fail:
     dbus_message_free(&metadata);
+    return -1;
+}
+
+int mpris_playback_status_from_string(char *string, enum mpris_playback_status *status) {
+    if (strcmp("Playing", string) == 0) *status = MPRIS_PLAYBACK_STATUS_PLAYING;
+    else if (strcmp("Paused", string) == 0) *status = MPRIS_PLAYBACK_STATUS_PAUSED;
+    else if (strcmp("Stopped", string) == 0) *status = MPRIS_PLAYBACK_STATUS_STOPPED;
+    else *status = MPRIS_PLAYBACK_STATUS_UNKNOWN;
+    return 0;
+}
+
+int mpris_player_playback_status(struct dbus *dbus, char *player, enum mpris_playback_status *status) {
+    struct dbus_msg property = {0};
+    if (dbus_call_get_property(dbus, MPRIS_PATH, player, MPRIS_PLAYER_INTERFACE, "PlaybackStatus", &property) != 0) goto fail;
+    if (dbus_value_unmarshal_skip(DBUS_TYPE_VARIANT, &property.buf) != 0) goto fail;
+
+    struct dbus_value value = DBUS_INIT_STRING;
+    if (dbus_value_unmarshal(&value, &property.buf) != 0) goto fail;
+
+    mpris_playback_status_from_string(value.string, status);
+    dbus_message_free(&property);
+    return 0;
+
+fail:
+    dbus_message_free(&property);
+    return -1;
+}
+
+int mpris_player_loop_status(struct dbus *dbus, char *player, enum mpris_loop_status *status) {
+    struct dbus_msg property = {0};
+    if (dbus_call_get_property(dbus, MPRIS_PATH, player, MPRIS_PLAYER_INTERFACE, "LoopStatus", &property) != 0) goto fail;
+    if (dbus_value_unmarshal_skip(DBUS_TYPE_VARIANT, &property.buf) != 0) goto fail;
+
+    struct dbus_value value = DBUS_INIT_STRING;
+    if (dbus_value_unmarshal(&value, &property.buf) != 0) goto fail;
+    if (strcmp("None", value.string) == 0) *status = MPRIS_LOOP_STATUS_NONE;
+    else if (strcmp("Track", value.string) == 0) *status = MPRIS_LOOP_STATUS_TRACK;
+    else if (strcmp("Playlist", value.string) == 0) *status = MPRIS_LOOP_STATUS_PLAYLIST;
+    else *status = MPRIS_LOOP_STATUS_UNKNOWN;
+
+    dbus_message_free(&property);
+    return 0;
+
+fail:
+    dbus_message_free(&property);
+    return -1;
+}
+
+int mpris_player_position(struct dbus *dbus, char *player, uint64_t *position) {
+    struct dbus_msg property = {0};
+    if (dbus_call_get_property(dbus, MPRIS_PATH, player, MPRIS_PLAYER_INTERFACE, "Position", &property) != 0) goto fail;
+    if (dbus_value_unmarshal_skip(DBUS_TYPE_VARIANT, &property.buf) != 0) goto fail;
+
+    struct dbus_value value = DBUS_INIT_INT64;
+    if (dbus_value_unmarshal(&value, &property.buf) != 0) goto fail;
+    *position = value.int64;
+
+    dbus_message_free(&property);
+    return 0;
+
+fail:
+    dbus_message_free(&property);
+    return -1;
+}
+
+int mpris_player_volume(struct dbus *dbus, char *player, double *volume) {
+    struct dbus_msg property = {0};
+    if (dbus_call_get_property(dbus, MPRIS_PATH, player, MPRIS_PLAYER_INTERFACE, "Volume", &property) != 0) goto fail;
+    if (dbus_value_unmarshal_skip(DBUS_TYPE_VARIANT, &property.buf) != 0) goto fail;
+
+    struct dbus_value value = DBUS_INIT_DOUBLE;
+    if (dbus_value_unmarshal(&value, &property.buf) != 0) goto fail;
+    *volume = value._double;
+
+    dbus_message_free(&property);
+    return 0;
+
+fail:
+    dbus_message_free(&property);
+    return -1;
+}
+
+int mpris_player_can(struct dbus *dbus, char *player, enum mpris_permission permission, bool *can) {
+    char *prop = mpris_permission_label[permission];
+
+    struct dbus_msg property = {0};
+    if (dbus_call_get_property(dbus, MPRIS_PATH, player, MPRIS_PLAYER_INTERFACE, prop, &property) != 0) goto fail;
+    if (dbus_value_unmarshal_skip(DBUS_TYPE_VARIANT, &property.buf) != 0) goto fail;
+
+    struct dbus_value value = DBUS_INIT_BOOLEAN;
+    if (dbus_value_unmarshal(&value, &property.buf) != 0) goto fail;
+    *can = (bool) value.uint32;
+
+    dbus_message_free(&property);
+    return 0;
+
+fail:
+    dbus_message_free(&property);
+    return -1;
+}
+
+int mpris_player_set_loop_status(struct dbus *dbus, char *player, enum mpris_loop_status status) {
+    if (status == MPRIS_LOOP_STATUS_UNKNOWN) return -1;
+
+    struct dbus_value values[] = {
+        DBUS_VALUE_VARIANT("s"),
+        DBUS_VALUE_STRING(mpris_loop_status_label[status])
+    };
+
+    struct dbus_value_list body = {0};
+    body.items = values;
+    body.count = 2;
+
+    struct dbus_msg reply = {0};
+    if (dbus_call_set_property(dbus, MPRIS_PATH, player, MPRIS_PLAYER_INTERFACE, "LoopStatus", body, &reply) != 0) goto fail;
+    if (reply.type == DBUS_MSG_TYPE_ERROR) {
+        struct dbus_value error = reply.fields[DBUS_FIELD_CODE_ERROR_NAME];
+        if (error.type == DBUS_TYPE_INVALID) goto fail;
+        printf("error: mpris_player_set_loop_status: %s\n", error.string);
+        goto fail;
+    }
+
+    dbus_message_free(&reply);
+    return 0;
+fail:
+    dbus_message_free(&reply);
+    return -1;
+}
+
+int mpris_player_set_volume(struct dbus *dbus, char *player, double volume) {
+    struct dbus_value values[] = {
+        DBUS_VALUE_VARIANT("d"),
+        DBUS_VALUE_DOUBLE(volume)
+    };
+
+    struct dbus_value_list body = {0};
+    body.items = values;
+    body.count = 2;
+
+    struct dbus_msg reply = {0};
+    if (dbus_call_set_property(dbus, MPRIS_PATH, player, MPRIS_PLAYER_INTERFACE, "Volume", body, &reply) != 0) goto fail;
+    if (reply.type == DBUS_MSG_TYPE_ERROR) {
+        struct dbus_value error = reply.fields[DBUS_FIELD_CODE_ERROR_NAME];
+        if (error.type == DBUS_TYPE_INVALID) goto fail;
+        printf("error: mpris_player_set_loop_status: %s\n", error.string);
+        goto fail;
+    }
+
+    dbus_message_free(&reply);
+    return 0;
+fail:
+    dbus_message_free(&reply);
     return -1;
 }
 #endif // MPRIS_IMPLEMENTATION
