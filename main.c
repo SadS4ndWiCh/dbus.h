@@ -88,7 +88,7 @@ static int create_players_signals(struct dbus *dbus, struct players_info *player
         if (dbus_call_get_name_owner(dbus, info->name, &owner) != 0) return -1;
 
         struct dbus_value unique_name = DBUS_INIT_STRING;
-        if (dbus_value_unmarshal(&unique_name, &owner.body.buf) != 0) return -1;
+        if (dbus_value_unmarshal(&unique_name, &owner.buf) != 0) return -1;
 
         struct dbus_signal signal = {
             .sender = strdup(unique_name.string),

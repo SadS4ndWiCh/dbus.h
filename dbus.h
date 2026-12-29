@@ -233,7 +233,6 @@ struct dbus_value {
 };
 
 struct dbus_body {
-    struct dbus_buffer buf;
     struct dbus_value *items;
     uint32_t count;
     uint32_t capacity;
@@ -249,6 +248,7 @@ struct dbus_msg {
     uint32_t fields_bytes;
     struct dbus_value fields[DBUS_FIELD_CODE_TOTAL];
     struct dbus_body body;
+    struct dbus_buffer buf; // allocated buffer from fields and body section
 };
 
 struct dbus_pending {
@@ -876,9 +876,9 @@ int dbus_message_fields_unmarshal(struct dbus_msg *msg, struct dbus_buffer *buf)
 }
 
 int dbus_message_free(struct dbus_msg *msg) {
-    if (msg->body.buf.data != NULL) {
-        free(msg->body.buf.data);
-        msg->body.buf.data = NULL;
+    if (msg->buf.data != NULL) {
+        free(msg->buf.data);
+        msg->buf.data = NULL;
     }
     if (msg->body.items != NULL) {
         free(msg->body.items);
@@ -947,9 +947,9 @@ int dbus_receive(struct dbus *dbus, struct dbus_msg *msg) {
     if (bytes == -1) goto fail;
     if (dbus_message_fields_unmarshal(msg, &buf_message) != 0) goto fail;
 
-    msg->body.buf.data = buf_message.data;
-    msg->body.buf.count = dbus_alignment(buf_message.count, 8);
-    msg->body.buf.capacity = buf_message.capacity;
+    msg->buf.data = buf_message.data;
+    msg->buf.count = dbus_alignment(buf_message.count, 8);
+    msg->buf.capacity = buf_message.capacity;
 
     return 0;
 
@@ -977,7 +977,7 @@ int dbus_call_hello(struct dbus *dbus) {
     if (dbus_send(dbus, msg, &reply) != 0) goto fail;
 
     struct dbus_value name = DBUS_INIT_STRING;
-    if (dbus_value_unmarshal(&name, &reply.body.buf) != 0) goto fail;
+    if (dbus_value_unmarshal(&name, &reply.buf) != 0) goto fail;
 
     dbus->name = strdup(name.string);
     dbus->name_length = name.uint32;
@@ -1137,7 +1137,7 @@ int dbus_signal_add(struct dbus *dbus, struct dbus_signal signal) {
         if (reply.body_bytes == 0) goto fail;
 
         struct dbus_value error = DBUS_INIT_STRING;
-        if (dbus_value_unmarshal(&error, &reply.body.buf) != 0) goto fail;
+        if (dbus_value_unmarshal(&error, &reply.buf) != 0) goto fail;
         fprintf(stderr, "error: match rule: %s\n", error.string);
 
         goto fail;
@@ -1175,7 +1175,7 @@ int dbus_signal_remove(struct dbus *dbus, struct dbus_signal signal) {
         if (reply.body_bytes == 0) goto fail;
 
         struct dbus_value error = DBUS_INIT_STRING;
-        if (dbus_value_unmarshal(&error, &reply.body.buf) != 0) goto fail;
+        if (dbus_value_unmarshal(&error, &reply.buf) != 0) goto fail;
         fprintf(stderr, "error: match rule: %s\n", error.string);
 
         goto fail;
