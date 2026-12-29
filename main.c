@@ -130,8 +130,22 @@ static void handle_change_player_interface(struct dbus *dbus, struct player_info
         info->position = value.uint64;
 
     } else if (strcmp(key.string, "Metadata") == 0) {
-        if (dbus_value_unmarshal_skip(DBUS_TYPE_ARRAY, &msg->buf) != 0) return;
-        fetch_player_metadata(dbus, info);
+        struct dbus_value array = DBUS_INIT_ARRAY;
+        if (dbus_value_unmarshal(&array, &msg->buf) != 0) return;
+        uint32_t buf_end = msg->buf.count + array.uint32;
+
+        mpris_metadata_bitset_t fields = 0;
+        fields |= MPRIS_METADATA_TITLE;
+        fields |= MPRIS_METADATA_LENGTH;
+
+        struct mpris_metadata metadata = {0};
+        while (msg->buf.count < buf_end) {
+            mpris_metadata_parse_field(&msg->buf, fields, &metadata);
+        }
+
+        if (info->music_title != NULL) free(info->music_title);
+        info->music_title = metadata.title;
+        info->length = metadata.length;
     }
 
 }
