@@ -84,6 +84,9 @@ char *MPRIS_PLAYER_INTERFACE = "org.mpris.MediaPlayer2.Player";
 char *MPRIS_TRACKLIST_INTERFACE = "org.mpris.MediaPlayer2.TrackList";
 char *MPRIS_PLAYLISTS_INTERFACE = "org.mpris.MediaPlayer2.Playlists";
 
+int mpris_playback_status_from_string(char *string, enum mpris_playback_status *status);
+int mpris_loop_status_from_string(char *string, enum mpris_loop_status *status);
+
 int mpris_player_all(struct dbus *dbus, struct dbus_string_array *list);
 int mpris_player_playing(struct dbus *dbus, char *player);
 int mpris_player_metadata(struct dbus *dbus, char *player, mpris_metadata_bitset_t fields, struct mpris_metadata *data);
@@ -314,6 +317,14 @@ int mpris_playback_status_from_string(char *string, enum mpris_playback_status *
     return 0;
 }
 
+int mpris_loop_status_from_string(char *string, enum mpris_loop_status *status) {
+    if (strcmp("None", string) == 0) *status = MPRIS_LOOP_STATUS_NONE;
+    else if (strcmp("Track", string) == 0) *status = MPRIS_LOOP_STATUS_TRACK;
+    else if (strcmp("Playlist", string) == 0) *status = MPRIS_LOOP_STATUS_PLAYLIST;
+    else *status = MPRIS_LOOP_STATUS_UNKNOWN;
+    return 0;
+}
+
 int mpris_player_playback_status(struct dbus *dbus, char *player, enum mpris_playback_status *status) {
     struct dbus_msg property = {0};
     if (dbus_call_get_property(dbus, MPRIS_PATH, player, MPRIS_PLAYER_INTERFACE, "PlaybackStatus", &property) != 0) goto fail;
@@ -338,11 +349,8 @@ int mpris_player_loop_status(struct dbus *dbus, char *player, enum mpris_loop_st
 
     struct dbus_value value = DBUS_INIT_STRING;
     if (dbus_value_unmarshal(&value, &property.buf) != 0) goto fail;
-    if (strcmp("None", value.string) == 0) *status = MPRIS_LOOP_STATUS_NONE;
-    else if (strcmp("Track", value.string) == 0) *status = MPRIS_LOOP_STATUS_TRACK;
-    else if (strcmp("Playlist", value.string) == 0) *status = MPRIS_LOOP_STATUS_PLAYLIST;
-    else *status = MPRIS_LOOP_STATUS_UNKNOWN;
 
+    mpris_loop_status_from_string(value.string, status);
     dbus_message_free(&property);
     return 0;
 
