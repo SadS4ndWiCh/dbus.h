@@ -1,5 +1,5 @@
-#ifndef __DBUS_PROTOCOL_H
-#define __DBUS_PROTOCOL_H
+#ifndef __DBUS_H
+#define __DBUS_H
 
 #include <stdio.h>
 #include <stdint.h>
@@ -1239,4 +1239,4 @@ fail:
 
 #endif // DBUS_IMPLEMENTATION
 
-#endif // __DBUS_PROTOCOL_H
+#endif // __DBUS_H
