@@ -232,7 +232,7 @@ struct dbus_value {
     };
 };
 
-struct dbus_body {
+struct dbus_value_list {
     struct dbus_value *items;
     uint32_t count;
     uint32_t capacity;
@@ -247,7 +247,7 @@ struct dbus_msg {
     uint32_t serial;
     uint32_t fields_bytes;
     struct dbus_value fields[DBUS_FIELD_CODE_TOTAL];
-    struct dbus_body body;
+    struct dbus_value_list body;
     struct dbus_buffer buf; // allocated buffer from fields and body section
 };
 
@@ -336,6 +336,7 @@ int dbus_receive(struct dbus *dbus, struct dbus_msg *msg);
 
 int dbus_call_hello(struct dbus *dbus);
 int dbus_call_list_names(struct dbus *dbus, struct dbus_msg *reply);
+int dbus_call_set_property(struct dbus *dbus, char *path, char *destination, char *interface, char *property, struct dbus_value_list value, struct dbus_msg *reply);
 int dbus_call_get_property(struct dbus *dbus, char *path, char *destination, char *interface, char *property, struct dbus_msg *reply);
 int dbus_call_get_name_owner(struct dbus *dbus, char *owner, struct dbus_msg *reply);
 
@@ -384,14 +385,22 @@ int dbus_signal_remove(struct dbus *dbus, struct dbus_signal signal);
 
 #define DBUS_VALUE_BYTE(value) ((struct dbus_value) { .type = DBUS_TYPE_BYTE, .uint8 = (value) })
 #define DBUS_VALUE_UINT32(value) ((struct dbus_value) { .type = DBUS_TYPE_UINT32, .uint32 = (value) })
+#define DBUS_VALUE_DOUBLE(value) ((struct dbus_value) { .type = DBUS_TYPE_DOUBLE, ._double = (value) })
 #define DBUS_VALUE_PATH(path) ((struct dbus_value) { .type = DBUS_TYPE_OBJECT_PATH, .string = path, .uint32 = strlen(path) })
 #define DBUS_VALUE_STRING(path) ((struct dbus_value) { .type = DBUS_TYPE_STRING, .string = path, .uint32 = strlen(path) })
 #define DBUS_VALUE_SIGNATURE(signature) ((struct dbus_value) { .type = DBUS_TYPE_SIGNATURE, .string = signature, .uint32 = strlen(signature) })
 #define DBUS_VALUE_VARIANT(signature) ((struct dbus_value) { .type = DBUS_TYPE_VARIANT, .string = signature, .uint32 = strlen(signature) })
 #define DBUS_VALUE_STRUCT ((struct dbus_value) { .type = DBUS_TYPE_STRUCT })
 
+#define DBUS_INIT_BOOLEAN ((struct dbus_value) { .type = DBUS_TYPE_BOOLEAN })
 #define DBUS_INIT_BYTE ((struct dbus_value) { .type = DBUS_TYPE_BYTE })
+#define DBUS_INIT_UINT16 ((struct dbus_value) { .type = DBUS_TYPE_UINT16 })
+#define DBUS_INIT_INT16 ((struct dbus_value) { .type = DBUS_TYPE_INT16 })
 #define DBUS_INIT_UINT32 ((struct dbus_value) { .type = DBUS_TYPE_UINT32 })
+#define DBUS_INIT_INT32 ((struct dbus_value) { .type = DBUS_TYPE_INT32 })
+#define DBUS_INIT_UINT64 ((struct dbus_value) { .type = DBUS_TYPE_UINT64 })
+#define DBUS_INIT_INT64 ((struct dbus_value) { .type = DBUS_TYPE_INT64 })
+#define DBUS_INIT_DOUBLE ((struct dbus_value) { .type = DBUS_TYPE_DOUBLE })
 #define DBUS_INIT_PATH ((struct dbus_value) { .type = DBUS_TYPE_OBJECT_PATH })
 #define DBUS_INIT_STRING ((struct dbus_value) { .type = DBUS_TYPE_STRING })
 #define DBUS_INIT_VARIANT ((struct dbus_value) { .type = DBUS_TYPE_VARIANT })
@@ -1004,6 +1013,32 @@ int dbus_call_list_names(struct dbus *dbus, struct dbus_msg *reply) {
     msg.fields[DBUS_FIELD_CODE_MEMBER] = DBUS_VALUE_STRING("ListNames");
     msg.fields[DBUS_FIELD_CODE_SENDER] = DBUS_VALUE_STRING(dbus->name);
 
+    if (dbus_send(dbus, msg, reply) != 0) return -1;
+
+    return 0;
+}
+
+int dbus_call_set_property(struct dbus *dbus, char *path, char *destination, char *interface, char *property, struct dbus_value_list value, struct dbus_msg *reply) {
+    struct dbus_msg msg = {0};
+    msg.endian = DBUS_ENDIAN_LITTLE;
+    msg.type = DBUS_MSG_TYPE_METHOD_CALL;
+    msg.flags = 0;
+    msg.version = DBUS_PROTOCOL_VERSION;
+    if (dbus_serial_next(dbus, &msg.serial) != 0) return -1;
+
+    msg.fields[DBUS_FIELD_CODE_PATH] = DBUS_VALUE_PATH(path);
+    msg.fields[DBUS_FIELD_CODE_INTERFACE] = DBUS_VALUE_STRING("org.freedesktop.DBus.Properties");
+    msg.fields[DBUS_FIELD_CODE_DESTINATION] = DBUS_VALUE_STRING(destination);
+    msg.fields[DBUS_FIELD_CODE_MEMBER] = DBUS_VALUE_STRING("Set");
+    msg.fields[DBUS_FIELD_CODE_SENDER] = DBUS_VALUE_STRING(dbus->name);
+    msg.fields[DBUS_FIELD_CODE_SIGNATURE] = DBUS_VALUE_SIGNATURE("ssv");
+
+    da_push(msg.body, DBUS_VALUE_STRING(interface));
+    da_push(msg.body, DBUS_VALUE_STRING(property));
+
+    for (uint32_t i = 0; i < value.count; ++i) {
+        da_push(msg.body, value.items[i]);
+    }
     if (dbus_send(dbus, msg, reply) != 0) return -1;
 
     return 0;
