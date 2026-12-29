@@ -51,11 +51,6 @@ enum mpris_loop_status {
     MPRIS_LOOP_STATUS_PLAYLIST,
 };
 
-enum mpris_prop_op {
-    MPRIS_PROP_OP_GET,
-    MPRIS_PROP_OP_SET,
-};
-
 enum mpris_permission {
     MPRIS_PERMISSION_NEXT,
     MPRIS_PERMISSION_PREV,
