@@ -748,7 +748,8 @@ int dbus_value_unmarshal_skip(dbus_type type, struct dbus_buffer *buf) {
             buf->count += bytes + length + 1;
         } break;
         case DBUS_TYPE_ARRAY: {
-            buf->count += bytes;
+            uint32_t length = *(uint32_t*)(buf->data + buf->count);
+            buf->count += bytes + length;
         } break;
         case DBUS_TYPE_STRUCT:
         case DBUS_TYPE_DICT_ENTRY: {
