@@ -571,39 +571,39 @@ int dbus_value_marshal(struct dbus_value value, struct dbus_buffer *buf) {
 
     switch (value.type) {
         case DBUS_TYPE_BYTE: {
-            *(buf->data + buf->count) = value.uint8;
+            *(uint8_t*)(buf->data + buf->count) = value.uint8;
             buf->count += bytes;
         } break;
         case DBUS_TYPE_BOOLEAN: {
-            *(buf->data + buf->count) = value.uint32;
+            *(uint32_t*)(buf->data + buf->count) = value.uint32;
             buf->count += bytes;
         } break;
         case DBUS_TYPE_UINT16: {
-            *(buf->data + buf->count) = value.uint16;
+            *(int16_t*)(buf->data + buf->count) = value.uint16;
             buf->count += bytes;
         } break;
         case DBUS_TYPE_INT16: {
-            *(buf->data + buf->count) = value.uint16;
+            *(uint16_t*)(buf->data + buf->count) = value.int16;
             buf->count += bytes;
         } break;
         case DBUS_TYPE_UINT32: {
-            *(buf->data + buf->count) = value.uint32;
+            *(uint32_t*)(buf->data + buf->count) = value.uint32;
             buf->count += bytes;
         } break;
         case DBUS_TYPE_INT32: {
-            *(buf->data + buf->count) = value.uint32;
+            *(int32_t*)(buf->data + buf->count) = value.int32;
             buf->count += bytes;
         } break;
         case DBUS_TYPE_UINT64: {
-            *(buf->data + buf->count) = value.uint64;
+            *(uint64_t*)(buf->data + buf->count) = value.uint64;
             buf->count += bytes;
         } break;
         case DBUS_TYPE_INT64: {
-            *(buf->data + buf->count) = value.uint64;
+            *(int64_t*)(buf->data + buf->count) = value.int64;
             buf->count += bytes;
         } break;
         case DBUS_TYPE_DOUBLE: {
-            *(buf->data + buf->count) = value._double;
+            *(double*)(buf->data + buf->count) = value._double;
             buf->count += bytes;
         } break;
         case DBUS_TYPE_UNIX_FD: {
