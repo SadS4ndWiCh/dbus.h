@@ -16,7 +16,7 @@ enum mpris_metadata_field {
     MPRIS_METADATA_TRACK_NUMBER  = 0x1 << 9,
     MPRIS_METADATA_USE_COUNT     = 0x1 << 10,
     MPRIS_METADATA_USER_RATING   = 0x1 << 11,
-    MPRIS_METADATA_AUDIO_BPM     = 0x1 << 12
+    MPRIS_METADATA_AUDIO_BPM     = 0x1 << 12,
 };
 
 typedef uint16_t mpris_metadata_bitset_t;
@@ -158,6 +158,143 @@ fail:
     return -1;
 }
 
+int mpris_metadata_parse_field(struct dbus_buffer *buf, mpris_metadata_bitset_t fields, struct mpris_metadata *data) {
+    struct dbus_value key = DBUS_INIT_STRING;
+    struct dbus_value value = {0};
+
+    if (dbus_value_unmarshal_skip(DBUS_TYPE_STRUCT, buf) != 0) return -1;
+    if (dbus_value_unmarshal(&key, buf) != 0) return -1;
+    if (dbus_value_unmarshal_skip(DBUS_TYPE_VARIANT, buf) != 0) return -1;
+
+    if (strcmp(key.string, "mpris:trackid") == 0) {
+        if (fields & MPRIS_METADATA_TRACK_ID) {
+            value.type = DBUS_TYPE_OBJECT_PATH;
+            if (dbus_value_unmarshal(&value, buf) != 0) return -1;
+            data->track_id = strdup(value.string);
+            return 0;
+        }
+
+        if (dbus_value_unmarshal_skip(DBUS_TYPE_STRING, buf) != 0) return -1;
+
+    } else if (strcmp(key.string, "mpris:length") == 0) {
+        if (fields & MPRIS_METADATA_LENGTH) {
+            value.type = DBUS_TYPE_UINT64;
+            if (dbus_value_unmarshal(&value, buf) != 0) return -1;
+            data->length = value.uint64;
+            return 0;
+        }
+
+        if (dbus_value_unmarshal_skip(DBUS_TYPE_UINT64, buf) != 0) return -1;
+
+    } else if (strcmp(key.string, "mpris:artUrl") == 0) {
+        if (fields & MPRIS_METADATA_ART_URL) {
+            value.type = DBUS_TYPE_STRING;
+            if (dbus_value_unmarshal(&value, buf) != 0) return -1;
+            data->art_url = strdup(value.string);
+            return 0;
+        }
+
+        if (dbus_value_unmarshal_skip(DBUS_TYPE_STRING, buf) != 0) return -1;
+
+    } else if (strcmp(key.string, "xesam:album") == 0) {
+        if (fields & MPRIS_METADATA_ALBUM) {
+            value.type = DBUS_TYPE_STRING;
+            if (dbus_value_unmarshal(&value, buf) != 0) return -1;
+            data->album = strdup(value.string);
+            return 0;
+        }
+
+        if (dbus_value_unmarshal_skip(DBUS_TYPE_STRING, buf) != 0) return -1;
+
+    } else if (strcmp(key.string, "xesam:audioBPM") == 0) {
+        if (fields & MPRIS_METADATA_AUDIO_BPM) {
+            value.type = DBUS_TYPE_UINT32;
+            if (dbus_value_unmarshal(&value, buf) != 0) return -1;
+            data->audio_bpm = value.uint32;
+            return 0;
+        }
+
+        if (dbus_value_unmarshal_skip(DBUS_TYPE_UINT32, buf) != 0) return -1;
+
+    } else if (strcmp(key.string, "xesam:title") == 0) {
+        if (fields & MPRIS_METADATA_TITLE) {
+            value.type = DBUS_TYPE_STRING;
+            if (dbus_value_unmarshal(&value, buf) != 0) return -1;
+            data->title = strdup(value.string);
+            return 0;
+        }
+
+        if (dbus_value_unmarshal_skip(DBUS_TYPE_STRING, buf) != 0) return -1;
+
+    } else if (strcmp(key.string, "xesam:url") == 0) {
+        if (fields & MPRIS_METADATA_URL) {
+            value.type = DBUS_TYPE_STRING;
+            if (dbus_value_unmarshal(&value, buf) != 0) return -1;
+            data->url = strdup(value.string);
+            return 0;
+        }
+
+        if (dbus_value_unmarshal_skip(DBUS_TYPE_STRING, buf) != 0) return -1;
+
+    } else if (strcmp(key.string, "xesam:trackNumber") == 0) {
+        if (fields & MPRIS_METADATA_TRACK_NUMBER) {
+            value.type = DBUS_TYPE_UINT32;
+            if (dbus_value_unmarshal(&value, buf) != 0) return -1;
+            data->track_number = value.uint32;
+            return 0;
+        }
+
+        if (dbus_value_unmarshal_skip(DBUS_TYPE_UINT32, buf) != 0) return -1;
+
+    } else if (strcmp(key.string, "xesam:useCount") == 0) {
+        if (fields & MPRIS_METADATA_USE_COUNT) {
+            value.type = DBUS_TYPE_UINT32;
+            if (dbus_value_unmarshal(&value, buf) != 0) return -1;
+            data->use_count = value.uint32;
+            return 0;
+        }
+
+        if (dbus_value_unmarshal_skip(DBUS_TYPE_UINT32, buf) != 0) return -1;
+
+    } else if (strcmp(key.string, "xesam:userRating") == 0) {
+        if (fields & MPRIS_METADATA_USER_RATING) {
+            value.type = DBUS_TYPE_UINT32;
+            if (dbus_value_unmarshal(&value, buf) != 0) return -1;
+            data->user_rating = value.uint32;
+            return 0;
+        }
+
+        if (dbus_value_unmarshal_skip(DBUS_TYPE_UINT32, buf) != 0) return -1;
+
+    } else if (strcmp(key.string, "xesam:artist") == 0) {
+        if (fields & MPRIS_METADATA_ARTIST) {
+            if (mpris_consume_string_array(&data->artist, buf) != 0) return -1;
+            return 0;
+        }
+
+        if (dbus_value_unmarshal_skip(DBUS_TYPE_ARRAY, buf) != 0) return -1;
+
+    } else if (strcmp(key.string, "xesam:albumArtist") == 0) {
+        if (fields & MPRIS_METADATA_ALBUM_ARTISTS) {
+            if (mpris_consume_string_array(&data->album_artists, buf) != 0) return -1;
+            return 0;
+        }
+
+        if (dbus_value_unmarshal_skip(DBUS_TYPE_ARRAY, buf) != 0) return -1;
+
+    } else if (strcmp(key.string, "xesam:genre") == 0) {
+        if (fields & MPRIS_METADATA_GENRES) {
+            if (mpris_consume_string_array(&data->genres, buf) != 0) return -1;
+            return 0;
+        }
+
+        if (dbus_value_unmarshal_skip(DBUS_TYPE_ARRAY, buf) != 0) return -1;
+
+    }
+
+    return 0;
+}
+
 int mpris_player_metadata(struct dbus *dbus, char *player, mpris_metadata_bitset_t fields, struct mpris_metadata *data) {
     struct dbus_msg metadata = {0};
     if (dbus_call_get_property(dbus, MPRIS_PATH, player, MPRIS_PLAYER_INTERFACE, "Metadata", &metadata) != 0) goto fail;
@@ -166,139 +303,8 @@ int mpris_player_metadata(struct dbus *dbus, char *player, mpris_metadata_bitset
     struct dbus_value array = DBUS_INIT_ARRAY;
     if (dbus_value_unmarshal(&array, &metadata.buf) != 0) goto fail;
 
-    struct dbus_value key = DBUS_INIT_STRING;
-    struct dbus_value value = {0};
-
     while (metadata.buf.count < metadata.buf.capacity) {
-        if (dbus_value_unmarshal_skip(DBUS_TYPE_STRUCT, &metadata.buf) != 0) goto fail;
-        if (dbus_value_unmarshal(&key, &metadata.buf) != 0) goto fail;
-        if (dbus_value_unmarshal_skip(DBUS_TYPE_VARIANT, &metadata.buf) != 0) goto fail;
-
-        if (strcmp(key.string, "mpris:trackid") == 0) {
-            if (fields & MPRIS_METADATA_TRACK_ID) {
-                value.type = DBUS_TYPE_OBJECT_PATH;
-                if (dbus_value_unmarshal(&value, &metadata.buf) != 0) goto fail;
-                data->track_id = strdup(value.string);
-                continue;
-            }
-
-            if (dbus_value_unmarshal_skip(DBUS_TYPE_STRING, &metadata.buf) != 0) goto fail;
-
-        } else if (strcmp(key.string, "mpris:length") == 0) {
-            if (fields & MPRIS_METADATA_LENGTH) {
-                value.type = DBUS_TYPE_UINT64;
-                if (dbus_value_unmarshal(&value, &metadata.buf) != 0) goto fail;
-                data->length = value.uint64;
-                continue;
-            }
-
-            if (dbus_value_unmarshal_skip(DBUS_TYPE_UINT64, &metadata.buf) != 0) goto fail;
-
-        } else if (strcmp(key.string, "mpris:artUrl") == 0) {
-            if (fields & MPRIS_METADATA_ART_URL) {
-                value.type = DBUS_TYPE_STRING;
-                if (dbus_value_unmarshal(&value, &metadata.buf) != 0) goto fail;
-                data->art_url = strdup(value.string);
-                continue;
-            }
-
-            if (dbus_value_unmarshal_skip(DBUS_TYPE_STRING, &metadata.buf) != 0) goto fail;
-
-        } else if (strcmp(key.string, "xesam:album") == 0) {
-            if (fields & MPRIS_METADATA_ALBUM) {
-                value.type = DBUS_TYPE_STRING;
-                if (dbus_value_unmarshal(&value, &metadata.buf) != 0) goto fail;
-                data->album = strdup(value.string);
-                continue;
-            }
-
-            if (dbus_value_unmarshal_skip(DBUS_TYPE_STRING, &metadata.buf) != 0) goto fail;
-
-        } else if (strcmp(key.string, "xesam:audioBPM") == 0) {
-            if (fields & MPRIS_METADATA_AUDIO_BPM) {
-                value.type = DBUS_TYPE_UINT32;
-                if (dbus_value_unmarshal(&value, &metadata.buf) != 0) goto fail;
-                data->audio_bpm = value.uint32;
-                continue;
-            }
-
-            if (dbus_value_unmarshal_skip(DBUS_TYPE_UINT32, &metadata.buf) != 0) goto fail;
-
-        } else if (strcmp(key.string, "xesam:title") == 0) {
-            if (fields & MPRIS_METADATA_TITLE) {
-                value.type = DBUS_TYPE_STRING;
-                if (dbus_value_unmarshal(&value, &metadata.buf) != 0) goto fail;
-                data->title = strdup(value.string);
-                continue;
-            }
-
-            if (dbus_value_unmarshal_skip(DBUS_TYPE_STRING, &metadata.buf) != 0) goto fail;
-
-        } else if (strcmp(key.string, "xesam:url") == 0) {
-            if (fields & MPRIS_METADATA_URL) {
-                value.type = DBUS_TYPE_STRING;
-                if (dbus_value_unmarshal(&value, &metadata.buf) != 0) goto fail;
-                data->url = strdup(value.string);
-                continue;
-            }
-
-            if (dbus_value_unmarshal_skip(DBUS_TYPE_STRING, &metadata.buf) != 0) goto fail;
-
-        } else if (strcmp(key.string, "xesam:trackNumber") == 0) {
-            if (fields & MPRIS_METADATA_TRACK_NUMBER) {
-                value.type = DBUS_TYPE_UINT32;
-                if (dbus_value_unmarshal(&value, &metadata.buf) != 0) goto fail;
-                data->track_number = value.uint32;
-                continue;
-            }
-
-            if (dbus_value_unmarshal_skip(DBUS_TYPE_UINT32, &metadata.buf) != 0) goto fail;
-
-        } else if (strcmp(key.string, "xesam:useCount") == 0) {
-            if (fields & MPRIS_METADATA_USE_COUNT) {
-                value.type = DBUS_TYPE_UINT32;
-                if (dbus_value_unmarshal(&value, &metadata.buf) != 0) goto fail;
-                data->use_count = value.uint32;
-                continue;
-            }
-
-            if (dbus_value_unmarshal_skip(DBUS_TYPE_UINT32, &metadata.buf) != 0) goto fail;
-
-        } else if (strcmp(key.string, "xesam:userRating") == 0) {
-            if (fields & MPRIS_METADATA_USER_RATING) {
-                value.type = DBUS_TYPE_UINT32;
-                if (dbus_value_unmarshal(&value, &metadata.buf) != 0) goto fail;
-                data->user_rating = value.uint32;
-                continue;
-            }
-
-            if (dbus_value_unmarshal_skip(DBUS_TYPE_UINT32, &metadata.buf) != 0) goto fail;
-
-        } else if (strcmp(key.string, "xesam:artist") == 0) {
-            if (fields & MPRIS_METADATA_ARTIST) {
-                if (mpris_consume_string_array(&data->artist, &metadata.buf) != 0) goto fail;
-                continue;
-            }
-
-            if (dbus_value_unmarshal_skip(DBUS_TYPE_ARRAY, &metadata.buf) != 0) goto fail;
-
-        } else if (strcmp(key.string, "xesam:albumArtist") == 0) {
-            if (fields & MPRIS_METADATA_ALBUM_ARTISTS) {
-                if (mpris_consume_string_array(&data->album_artists, &metadata.buf) != 0) goto fail;
-                continue;
-            }
-
-            if (dbus_value_unmarshal_skip(DBUS_TYPE_ARRAY, &metadata.buf) != 0) goto fail;
-
-        } else if (strcmp(key.string, "xesam:genre") == 0) {
-            if (fields & MPRIS_METADATA_GENRES) {
-                if (mpris_consume_string_array(&data->genres, &metadata.buf) != 0) goto fail;
-                continue;
-            }
-
-            if (dbus_value_unmarshal_skip(DBUS_TYPE_ARRAY, &metadata.buf) != 0) goto fail;
-
-        }
+        if (mpris_metadata_parse_field(&metadata.buf, fields, data) != 0) goto fail;
     }
 
     dbus_message_free(&metadata);
