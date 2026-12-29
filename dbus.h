@@ -29,12 +29,12 @@
 
 const uint8_t DBUS_PROTOCOL_VERSION = 1;
 
-enum {
+enum dbus_endian {
     DBUS_ENDIAN_LITTLE = 'l',
     DBUS_ENDIAN_BIG = 'B',
-} dbus_endian;
+};
 
-typedef enum {
+enum dbus_type {
     DBUS_TYPE_INVALID,
     DBUS_TYPE_BYTE,
     DBUS_TYPE_BOOLEAN,
@@ -54,24 +54,24 @@ typedef enum {
     DBUS_TYPE_DICT_ENTRY,
     DBUS_TYPE_UNIX_FD,
     DBUS_TYPE_TOTAL
-} dbus_type;
+};
 
-enum {
+enum dbus_msg_type {
     DBUS_MSG_TYPE_INVALID,
     DBUS_MSG_TYPE_METHOD_CALL,
     DBUS_MSG_TYPE_METHOD_RETURN,
     DBUS_MSG_TYPE_ERROR,
     DBUS_MSG_TYPE_SIGNAL,
     DBUS_MSG_TYPE_TOTAL
-} dbus_msg_type;
+};
 
-enum {
+enum dbus_msg_flag {
    DBUS_MSG_FLAG_NO_REPLY_EXPECTED = 0x1,
    DBUS_MSG_FLAG_NO_AUTO_START = 0x2,
    DBUS_MSG_FLAG_ALLOW_INTERACTIVE_AUTHORIZATION = 0x4 
-} dbus_msg_flag;
+};
 
-enum {
+enum dbus_field_code {
     DBUS_FIELD_CODE_INVALID,
     DBUS_FIELD_CODE_PATH,
     DBUS_FIELD_CODE_INTERFACE,
@@ -83,7 +83,7 @@ enum {
     DBUS_FIELD_CODE_SIGNATURE,
     DBUS_FIELD_CODE_UNIX_FD,
     DBUS_FIELD_CODE_TOTAL
-} dbus_field_code;
+};
 
 const char *dbus_type_signature[] = {
     [DBUS_TYPE_INVALID]     = " ",
@@ -190,7 +190,7 @@ const char *dbus_field_code_label[] = {
     [DBUS_FIELD_CODE_UNIX_FD]      = "<unix-fd>",
 };
 
-const dbus_type dbus_field_code_type[] = {
+const enum dbus_type dbus_field_code_type[] = {
     [DBUS_FIELD_CODE_INVALID]      = DBUS_TYPE_INVALID,
     [DBUS_FIELD_CODE_PATH]         = DBUS_TYPE_OBJECT_PATH,
     [DBUS_FIELD_CODE_INTERFACE]    = DBUS_TYPE_STRING,
@@ -218,7 +218,7 @@ struct dbus_string_array {
 };
 
 struct dbus_value {
-    dbus_type type;
+    enum dbus_type type;
     char *string;
     union {
         uint8_t uint8;
@@ -315,12 +315,12 @@ int dbus_handle_reply(struct dbus *dbus, struct dbus_msg msg);
 int dbus_handle_signal(struct dbus *dbus, struct dbus_msg msg);
 int dbus_handle_ready_signals(struct dbus *dbus);
 
-int dbus_type_get_size(dbus_type type, uint32_t *bytes);
+int dbus_type_get_size(enum dbus_type type, uint32_t *bytes);
 
 int dbus_value_get_size(struct dbus_value value, uint32_t *bytes);
 int dbus_value_marshal(struct dbus_value value, struct dbus_buffer *buf);
 int dbus_value_unmarshal(struct dbus_value *value, struct dbus_buffer *buf);
-int dbus_value_unmarshal_skip(dbus_type type, struct dbus_buffer *buf);
+int dbus_value_unmarshal_skip(enum dbus_type type, struct dbus_buffer *buf);
 
 int dbus_message_fields_get_size(struct dbus_msg msg, uint32_t *bytes);
 int dbus_message_body_get_size(struct dbus_msg msg, uint32_t *bytes);
@@ -545,7 +545,7 @@ int dbus_serial_next(struct dbus *dbus, uint32_t *serial) {
     return 0;
 }
 
-int dbus_type_get_size(dbus_type type, uint32_t *bytes) {
+int dbus_type_get_size(enum dbus_type type, uint32_t *bytes) {
     *bytes = dbus_type_size[type];
     return 0;
 }
@@ -721,7 +721,7 @@ int dbus_value_unmarshal(struct dbus_value *value, struct dbus_buffer *buf) {
     return 0;
 }
 
-int dbus_value_unmarshal_skip(dbus_type type, struct dbus_buffer *buf) {
+int dbus_value_unmarshal_skip(enum dbus_type type, struct dbus_buffer *buf) {
     if (type == DBUS_TYPE_INVALID) return -1;
 
     uint32_t bytes = 0;
