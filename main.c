@@ -62,15 +62,19 @@ static int dbus_free(struct dbus *dbus, pthread_t *worker) {
 
 static int get_all_players(struct dbus *dbus, struct players_info *players) {
     struct dbus_string_array names = {0};
-    if (mpris_player_all(dbus, &names) != 0) goto fail;
 
-    for (uint32_t i = 0; i < names.count; ++i) {
-        struct player_info info = { .name = names.items[i] };
-        da_push(*players, info);
-    }
-    return 0;
+    do {
+        if (mpris_player_all(dbus, &names) != 0) break;
 
-fail:
+        for (uint32_t i = 0; i < names.count; ++i) {
+            struct player_info info = {0};
+            info.name = names.items[i];
+            da_push(*players, info);
+        }
+
+        return 0;
+    } while (0);
+
     for (uint32_t i = 0; i < names.count; ++i) free(names.items[i]);
     return -1;
 }
@@ -98,6 +102,14 @@ static int initial_fetch(struct dbus *dbus, struct player_info *info) {
     return 0;
 }
 
+static int initial_fetch_players(struct dbus *dbus, struct players_info *players) {
+    for (uint32_t i = 0; i < players->count; ++i) {
+        if (initial_fetch(dbus, players->items + i) != 0) return -1;
+    }
+
+    return 0;
+}
+
 static int fetch_player_update(struct dbus *dbus, struct player_info *info) {
     if (info->status == MPRIS_PLAYBACK_STATUS_PLAYING) {
         if (mpris_player_position(dbus, info->name, &info->position) != 0) return -1;
@@ -106,6 +118,8 @@ static int fetch_player_update(struct dbus *dbus, struct player_info *info) {
 }
 
 static void handle_change_player_interface(struct dbus *dbus, struct player_info *info, struct dbus_msg *msg) {
+    (void) dbus;
+
     struct dbus_value array = DBUS_INIT_ARRAY;
     if (dbus_value_unmarshal(&array, &msg->buf) != 0) return;
     if (dbus_value_unmarshal_skip(DBUS_TYPE_DICT_ENTRY, &msg->buf) != 0) return;
@@ -130,24 +144,17 @@ static void handle_change_player_interface(struct dbus *dbus, struct player_info
         info->position = value.uint64;
 
     } else if (strcmp(key.string, "Metadata") == 0) {
-        struct dbus_value array = DBUS_INIT_ARRAY;
-        if (dbus_value_unmarshal(&array, &msg->buf) != 0) return;
-        uint32_t buf_end = msg->buf.count + array.uint32;
-
         mpris_metadata_bitset_t fields = 0;
         fields |= MPRIS_METADATA_TITLE;
         fields |= MPRIS_METADATA_LENGTH;
 
         struct mpris_metadata metadata = {0};
-        while (msg->buf.count < buf_end) {
-            mpris_metadata_parse_field(&msg->buf, fields, &metadata);
-        }
+        if (mpris_metadata_parse_fields(&msg->buf, fields, &metadata) != 0) return;
 
         if (info->music_title != NULL) free(info->music_title);
         info->music_title = metadata.title;
         info->length = metadata.length;
     }
-
 }
 
 static void on_music_update(struct dbus_signal_data *data) {
@@ -187,48 +194,55 @@ static int create_players_signals(struct dbus *dbus, struct players_info *player
     return 0;
 }
 
+static void update(struct dbus *dbus, struct players_info *players) {
+    for (uint32_t i = 0; i < players->count; ++i) {
+        fetch_player_update(dbus, players->items + i);
+    }
+}
+
+static void render(struct players_info *players) {
+    printf("\e[u");
+    for (uint32_t i = 0; i < players->count; ++i) {
+        struct player_info info = players->items[i];
+        printf("\e[K(%s) [%s] <%02ld:%02ld - %02ld:%02ld> Vol %d%%: %s\r",
+            info.name, playback_status_label[info.status],
+            info.position / 1000 / 1000 / 60, info.position / 1000 / 1000 % 60,
+            info.length / 1000 / 1000 / 60, info.length / 1000 / 1000 % 60,
+            (int) info.volume * 100,
+            info.music_title
+        );
+        printf("\e[1B");
+    }
+    fflush(stdout);
+}
+
+static void loop(struct dbus *dbus, struct players_info *players) {
+    while (g_running) {
+        dbus_handle_ready_signals(dbus);
+        update(dbus, players);
+        render(players);
+        sleep(1);
+    }
+}
+
 int main(void) {
+    printf("\e[s");
+    fflush(stdout);
     signal(SIGINT, signal_handler);
 
     struct dbus dbus = {0};
     pthread_t worker = {0};
-    if (dbus_setup(&dbus, &worker) != 0) goto fail;
-
     struct players_info players = {0};
-    if (get_all_players(&dbus, &players) != 0) goto fail;
-    if (create_players_signals(&dbus, &players) != 0) goto fail;
 
-    for (uint32_t i = 0; i < players.count; ++i) {
-        initial_fetch(&dbus, players.items + i);
-    }
+    do {
+        if (dbus_setup(&dbus, &worker) != 0) break;
+        if (get_all_players(&dbus, &players) != 0) break;
+        if (create_players_signals(&dbus, &players) != 0) break;
+        if (initial_fetch_players(&dbus, &players) != 0) break;
 
-    printf("\e[s");
-    fflush(stdout);
-    while (g_running) {
-        dbus_handle_ready_signals(&dbus);
-
-        printf("\e[u");
-        for (uint32_t i = 0; i < players.count; ++i) {
-            struct player_info *info = players.items + i;
-            fetch_player_update(&dbus, info);
-
-            printf("\e[K(%s) [%s - %02ld:%02ld] Vol %.2f: %s\r",
-                info->name, playback_status_label[info->status],
-                info->position / 1000 / 1000 / 60, info->position / 1000 / 1000 % 60,
-                info->volume,
-                info->music_title
-            );
-            printf("\e[1B");
-        }
-
-        fflush(stdout);
-        sleep(1);
-    }
+        loop(&dbus, &players);
+    } while (0);
 
     dbus_free(&dbus, &worker);
     return 0;
-
-fail:
-    dbus_free(&dbus, &worker);
-    return 1;
 }

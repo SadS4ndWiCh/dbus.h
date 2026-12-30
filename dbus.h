@@ -952,17 +952,18 @@ int dbus_receive(struct dbus *dbus, struct dbus_msg *msg) {
     buf_message.capacity = dbus_alignment(msg->fields_bytes, 8) + msg->body_bytes;
     buf_message.data = malloc(buf_message.capacity);
 
-    bytes = read(dbus->fd, buf_message.data, buf_message.capacity);
-    if (bytes == -1) goto fail;
-    if (dbus_message_fields_unmarshal(msg, &buf_message) != 0) goto fail;
+    do {
+        bytes = read(dbus->fd, buf_message.data, buf_message.capacity);
+        if (bytes == -1) break;
+        if (dbus_message_fields_unmarshal(msg, &buf_message) != 0) break;
 
-    msg->buf.data = buf_message.data;
-    msg->buf.count = dbus_alignment(buf_message.count, 8);
-    msg->buf.capacity = buf_message.capacity;
+        msg->buf.data = buf_message.data;
+        msg->buf.count = dbus_alignment(buf_message.count, 8);
+        msg->buf.capacity = buf_message.capacity;
 
-    return 0;
+        return 0;
+    } while (0);
 
-fail:
     free(buf_message.data);
     return -1;
 }
