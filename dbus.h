@@ -383,14 +383,19 @@ int dbus_call_match_rule_remove(struct dbus *dbus, struct dbus_match_rule rule, 
 int dbus_signal_add(struct dbus *dbus, struct dbus_signal signal);
 int dbus_signal_remove(struct dbus *dbus, struct dbus_signal signal);
 
+#define DBUS_VALUE_BOOLEAN(value) ((struct dbus_value) { .type = DBUS_TYPE_BOOLEAN, .uint32 = (value) })
 #define DBUS_VALUE_BYTE(value) ((struct dbus_value) { .type = DBUS_TYPE_BYTE, .uint8 = (value) })
+#define DBUS_VALUE_INT16(value) ((struct dbus_value) { .type = DBUS_TYPE_INT16, .uint16 = (value) })
+#define DBUS_VALUE_UINT16(value) ((struct dbus_value) { .type = DBUS_TYPE_UINT16, .uint16 = (value) })
+#define DBUS_VALUE_INT32(value) ((struct dbus_value) { .type = DBUS_TYPE_INT32, .uint32 = (value) })
 #define DBUS_VALUE_UINT32(value) ((struct dbus_value) { .type = DBUS_TYPE_UINT32, .uint32 = (value) })
+#define DBUS_VALUE_INT64(value) ((struct dbus_value) { .type = DBUS_TYPE_INT64, .uint64 = (value) })
+#define DBUS_VALUE_UINT64(value) ((struct dbus_value) { .type = DBUS_TYPE_UINT64, .uint64 = (value) })
 #define DBUS_VALUE_DOUBLE(value) ((struct dbus_value) { .type = DBUS_TYPE_DOUBLE, ._double = (value) })
 #define DBUS_VALUE_PATH(path) ((struct dbus_value) { .type = DBUS_TYPE_OBJECT_PATH, .string = path, .uint32 = strlen(path) })
 #define DBUS_VALUE_STRING(path) ((struct dbus_value) { .type = DBUS_TYPE_STRING, .string = path, .uint32 = strlen(path) })
 #define DBUS_VALUE_SIGNATURE(signature) ((struct dbus_value) { .type = DBUS_TYPE_SIGNATURE, .string = signature, .uint32 = strlen(signature) })
 #define DBUS_VALUE_VARIANT(signature) ((struct dbus_value) { .type = DBUS_TYPE_VARIANT, .string = signature, .uint32 = strlen(signature) })
-#define DBUS_VALUE_STRUCT ((struct dbus_value) { .type = DBUS_TYPE_STRUCT })
 
 #define DBUS_INIT_BOOLEAN ((struct dbus_value) { .type = DBUS_TYPE_BOOLEAN })
 #define DBUS_INIT_BYTE ((struct dbus_value) { .type = DBUS_TYPE_BYTE })
@@ -817,7 +822,7 @@ int dbus_message_marshal(struct dbus_msg msg, struct dbus_buffer *buf) {
 
         char *sig = (char*) dbus_type_signature[value.type];
 
-        if (dbus_value_marshal(DBUS_VALUE_STRUCT, buf) != 0) return -1;
+        if (dbus_value_marshal(DBUS_INIT_STRUCT, buf) != 0) return -1;
         if (dbus_value_marshal(DBUS_VALUE_BYTE(i), buf) != 0) return -1;
         if (dbus_value_marshal(DBUS_VALUE_VARIANT(sig), buf) != 0) return -1;
         if (dbus_value_marshal(value, buf) != 0) return -1;
