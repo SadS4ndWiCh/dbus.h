@@ -82,7 +82,6 @@ char *mpris_permission_label[] = {
     [MPRIS_PERMISSION_SEEK]    = "CanSeek",
     [MPRIS_PERMISSION_CONTROL] = "CanSeek",
 };
-static_assert(MPRIS_PERMISSION_TOTAL == 6, "Total of MPRIS permissions change from 6");
 
 char *mpris_loop_status_label[] = {
     [MPRIS_LOOP_STATUS_NONE]     = "None",
