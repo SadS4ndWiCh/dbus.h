@@ -61,6 +61,19 @@ enum mpris_permission {
     MPRIS_PERMISSION_TOTAL,
 };
 
+enum mpris_method {
+    MPRIS_METHOD_NEXT,
+    MPRIS_METHOD_PREV,
+    MPRIS_METHOD_PAUSE,
+    MPRIS_METHOD_PLAYPAUSE,
+    MPRIS_METHOD_STOP,
+    MPRIS_METHOD_PLAY,
+    MPRIS_METHOD_SEEK,
+    MPRIS_METHOD_SETPOSITION,
+    MPRIS_METHOD_OPENURI,
+    MPRIS_METHOD_TOTAL
+};
+
 char *mpris_permission_label[] = {
     [MPRIS_PERMISSION_NEXT]    = "CanGoNext",
     [MPRIS_PERMISSION_PREV]    = "CanGoPrev",
@@ -77,6 +90,18 @@ char *mpris_loop_status_label[] = {
     [MPRIS_LOOP_STATUS_PLAYLIST] = "Playlist",
 };
 
+char *mpris_method_label[] = {
+    [MPRIS_METHOD_NEXT]        = "Next",
+    [MPRIS_METHOD_PREV]        = "Previous",
+    [MPRIS_METHOD_PAUSE]       = "Pause",
+    [MPRIS_METHOD_PLAYPAUSE]   = "PlayPause",
+    [MPRIS_METHOD_STOP]        = "Stop",
+    [MPRIS_METHOD_PLAY]        = "Play",
+    [MPRIS_METHOD_SEEK]        = "Seek",
+    [MPRIS_METHOD_SETPOSITION] = "SetPosition",
+    [MPRIS_METHOD_OPENURI]     = "OpenUri",
+};
+
 char *MPRIS_PREFIX = "org.mpris.MediaPlayer2";
 char *MPRIS_PATH = "/org/mpris/MediaPlayer2";
 char *MPRIS_DEFAULT_INTERFACE = "org.mpris.MediaPlayer2";
@@ -86,6 +111,16 @@ char *MPRIS_PLAYLISTS_INTERFACE = "org.mpris.MediaPlayer2.Playlists";
 
 int mpris_playback_status_from_string(char *string, enum mpris_playback_status *status);
 int mpris_loop_status_from_string(char *string, enum mpris_loop_status *status);
+
+int mpris_player_next(struct dbus *dbus, char *player, struct dbus_msg *reply);
+int mpris_player_previous(struct dbus *dbus, char *player, struct dbus_msg *reply);
+int mpris_player_pause(struct dbus *dbus, char *player, struct dbus_msg *reply);
+int mpris_player_playpause(struct dbus *dbus, char *player, struct dbus_msg *reply);
+int mpris_player_stop(struct dbus *dbus, char *player, struct dbus_msg *reply);
+int mpris_player_play(struct dbus *dbus, char *player, struct dbus_msg *reply);
+int mpris_player_seek(struct dbus *dbus, char *player, int64_t offset, struct dbus_msg *reply);
+int mpris_player_set_position(struct dbus *dbus, char *player, char *track_id, int64_t position, struct dbus_msg *reply);
+int mpris_player_open_uri(struct dbus *dbus, char *player, char *uri, struct dbus_msg *reply);
 
 int mpris_player_all(struct dbus *dbus, struct dbus_string_array *list);
 int mpris_player_playing(struct dbus *dbus, char *player);
@@ -142,6 +177,178 @@ int mpris_consume_string_array_with_prefix(char *prefix, struct dbus_string_arra
         }
     }
 
+    return 0;
+}
+
+int mpris_player_next(struct dbus *dbus, char *player, struct dbus_msg *reply) {
+    struct dbus_msg msg = {0};
+    msg.endian = DBUS_ENDIAN_LITTLE;
+    msg.type = DBUS_MSG_TYPE_METHOD_CALL;
+    msg.flags = DBUS_MSG_FLAG_NO_REPLY_EXPECTED;
+    msg.version = DBUS_PROTOCOL_VERSION;
+    if (dbus_serial_next(dbus, &msg.serial) != 0) return -1;
+
+    msg.fields[DBUS_FIELD_CODE_PATH] = DBUS_VALUE_PATH(MPRIS_PATH);
+    msg.fields[DBUS_FIELD_CODE_INTERFACE] = DBUS_VALUE_STRING(MPRIS_PLAYER_INTERFACE);
+    msg.fields[DBUS_FIELD_CODE_DESTINATION] = DBUS_VALUE_STRING(player);
+    msg.fields[DBUS_FIELD_CODE_MEMBER] = DBUS_VALUE_STRING("Next");
+    msg.fields[DBUS_FIELD_CODE_SENDER] = DBUS_VALUE_STRING(dbus->name);
+
+    if (dbus_send(dbus, msg, reply) != 0) return -1;
+    return 0;
+}
+
+int mpris_player_previous(struct dbus *dbus, char *player, struct dbus_msg *reply) {
+    struct dbus_msg msg = {0};
+    msg.endian = DBUS_ENDIAN_LITTLE;
+    msg.type = DBUS_MSG_TYPE_METHOD_CALL;
+    msg.flags = DBUS_MSG_FLAG_NO_REPLY_EXPECTED;
+    msg.version = DBUS_PROTOCOL_VERSION;
+    if (dbus_serial_next(dbus, &msg.serial) != 0) return -1;
+
+    msg.fields[DBUS_FIELD_CODE_PATH] = DBUS_VALUE_PATH(MPRIS_PATH);
+    msg.fields[DBUS_FIELD_CODE_INTERFACE] = DBUS_VALUE_STRING(MPRIS_PLAYER_INTERFACE);
+    msg.fields[DBUS_FIELD_CODE_DESTINATION] = DBUS_VALUE_STRING(player);
+    msg.fields[DBUS_FIELD_CODE_MEMBER] = DBUS_VALUE_STRING("Previous");
+    msg.fields[DBUS_FIELD_CODE_SENDER] = DBUS_VALUE_STRING(dbus->name);
+
+    if (dbus_send(dbus, msg, reply) != 0) return -1;
+    return 0;
+}
+
+int mpris_player_pause(struct dbus *dbus, char *player, struct dbus_msg *reply) {
+    struct dbus_msg msg = {0};
+    msg.endian = DBUS_ENDIAN_LITTLE;
+    msg.type = DBUS_MSG_TYPE_METHOD_CALL;
+    msg.flags = DBUS_MSG_FLAG_NO_REPLY_EXPECTED;
+    msg.version = DBUS_PROTOCOL_VERSION;
+    if (dbus_serial_next(dbus, &msg.serial) != 0) return -1;
+
+    msg.fields[DBUS_FIELD_CODE_PATH] = DBUS_VALUE_PATH(MPRIS_PATH);
+    msg.fields[DBUS_FIELD_CODE_INTERFACE] = DBUS_VALUE_STRING(MPRIS_PLAYER_INTERFACE);
+    msg.fields[DBUS_FIELD_CODE_DESTINATION] = DBUS_VALUE_STRING(player);
+    msg.fields[DBUS_FIELD_CODE_MEMBER] = DBUS_VALUE_STRING("Pause");
+    msg.fields[DBUS_FIELD_CODE_SENDER] = DBUS_VALUE_STRING(dbus->name);
+
+    if (dbus_send(dbus, msg, reply) != 0) return -1;
+    return 0;
+}
+
+int mpris_player_playpause(struct dbus *dbus, char *player, struct dbus_msg *reply) {
+    struct dbus_msg msg = {0};
+    msg.endian = DBUS_ENDIAN_LITTLE;
+    msg.type = DBUS_MSG_TYPE_METHOD_CALL;
+    msg.flags = DBUS_MSG_FLAG_NO_REPLY_EXPECTED;
+    msg.version = DBUS_PROTOCOL_VERSION;
+    if (dbus_serial_next(dbus, &msg.serial) != 0) return -1;
+
+    msg.fields[DBUS_FIELD_CODE_PATH] = DBUS_VALUE_PATH(MPRIS_PATH);
+    msg.fields[DBUS_FIELD_CODE_INTERFACE] = DBUS_VALUE_STRING(MPRIS_PLAYER_INTERFACE);
+    msg.fields[DBUS_FIELD_CODE_DESTINATION] = DBUS_VALUE_STRING(player);
+    msg.fields[DBUS_FIELD_CODE_MEMBER] = DBUS_VALUE_STRING("PlayPause");
+    msg.fields[DBUS_FIELD_CODE_SENDER] = DBUS_VALUE_STRING(dbus->name);
+
+    if (dbus_send(dbus, msg, reply) != 0) return -1;
+    return 0;
+}
+
+int mpris_player_stop(struct dbus *dbus, char *player, struct dbus_msg *reply) {
+    struct dbus_msg msg = {0};
+    msg.endian = DBUS_ENDIAN_LITTLE;
+    msg.type = DBUS_MSG_TYPE_METHOD_CALL;
+    msg.flags = DBUS_MSG_FLAG_NO_REPLY_EXPECTED;
+    msg.version = DBUS_PROTOCOL_VERSION;
+    if (dbus_serial_next(dbus, &msg.serial) != 0) return -1;
+
+    msg.fields[DBUS_FIELD_CODE_PATH] = DBUS_VALUE_PATH(MPRIS_PATH);
+    msg.fields[DBUS_FIELD_CODE_INTERFACE] = DBUS_VALUE_STRING(MPRIS_PLAYER_INTERFACE);
+    msg.fields[DBUS_FIELD_CODE_DESTINATION] = DBUS_VALUE_STRING(player);
+    msg.fields[DBUS_FIELD_CODE_MEMBER] = DBUS_VALUE_STRING("Stop");
+    msg.fields[DBUS_FIELD_CODE_SENDER] = DBUS_VALUE_STRING(dbus->name);
+
+    if (dbus_send(dbus, msg, reply) != 0) return -1;
+    return 0;
+}
+
+int mpris_player_play(struct dbus *dbus, char *player, struct dbus_msg *reply) {
+    struct dbus_msg msg = {0};
+    msg.endian = DBUS_ENDIAN_LITTLE;
+    msg.type = DBUS_MSG_TYPE_METHOD_CALL;
+    msg.flags = DBUS_MSG_FLAG_NO_REPLY_EXPECTED;
+    msg.version = DBUS_PROTOCOL_VERSION;
+    if (dbus_serial_next(dbus, &msg.serial) != 0) return -1;
+
+    msg.fields[DBUS_FIELD_CODE_PATH] = DBUS_VALUE_PATH(MPRIS_PATH);
+    msg.fields[DBUS_FIELD_CODE_INTERFACE] = DBUS_VALUE_STRING(MPRIS_PLAYER_INTERFACE);
+    msg.fields[DBUS_FIELD_CODE_DESTINATION] = DBUS_VALUE_STRING(player);
+    msg.fields[DBUS_FIELD_CODE_MEMBER] = DBUS_VALUE_STRING("Play");
+    msg.fields[DBUS_FIELD_CODE_SENDER] = DBUS_VALUE_STRING(dbus->name);
+
+    if (dbus_send(dbus, msg, reply) != 0) return -1;
+    return 0;
+}
+
+int mpris_player_seek(struct dbus *dbus, char *player, int64_t offset, struct dbus_msg *reply) {
+    struct dbus_msg msg = {0};
+    msg.endian = DBUS_ENDIAN_LITTLE;
+    msg.type = DBUS_MSG_TYPE_METHOD_CALL;
+    msg.flags = DBUS_MSG_FLAG_NO_REPLY_EXPECTED;
+    msg.version = DBUS_PROTOCOL_VERSION;
+    if (dbus_serial_next(dbus, &msg.serial) != 0) return -1;
+
+    msg.fields[DBUS_FIELD_CODE_PATH] = DBUS_VALUE_PATH(MPRIS_PATH);
+    msg.fields[DBUS_FIELD_CODE_INTERFACE] = DBUS_VALUE_STRING(MPRIS_PLAYER_INTERFACE);
+    msg.fields[DBUS_FIELD_CODE_DESTINATION] = DBUS_VALUE_STRING(player);
+    msg.fields[DBUS_FIELD_CODE_MEMBER] = DBUS_VALUE_STRING("Seek");
+    msg.fields[DBUS_FIELD_CODE_SENDER] = DBUS_VALUE_STRING(dbus->name);
+    msg.fields[DBUS_FIELD_CODE_SIGNATURE] = DBUS_VALUE_SIGNATURE("x");
+
+    da_push(msg.body, DBUS_VALUE_INT64(offset));
+
+    if (dbus_send(dbus, msg, reply) != 0) return -1;
+    return 0;
+}
+
+int mpris_player_set_position(struct dbus *dbus, char *player, char *track_id, int64_t position, struct dbus_msg *reply) {
+    struct dbus_msg msg = {0};
+    msg.endian = DBUS_ENDIAN_LITTLE;
+    msg.type = DBUS_MSG_TYPE_METHOD_CALL;
+    msg.flags = DBUS_MSG_FLAG_NO_REPLY_EXPECTED;
+    msg.version = DBUS_PROTOCOL_VERSION;
+    if (dbus_serial_next(dbus, &msg.serial) != 0) return -1;
+
+    msg.fields[DBUS_FIELD_CODE_PATH] = DBUS_VALUE_PATH(MPRIS_PATH);
+    msg.fields[DBUS_FIELD_CODE_INTERFACE] = DBUS_VALUE_STRING(MPRIS_PLAYER_INTERFACE);
+    msg.fields[DBUS_FIELD_CODE_DESTINATION] = DBUS_VALUE_STRING(player);
+    msg.fields[DBUS_FIELD_CODE_MEMBER] = DBUS_VALUE_STRING("SetPosition");
+    msg.fields[DBUS_FIELD_CODE_SENDER] = DBUS_VALUE_STRING(dbus->name);
+    msg.fields[DBUS_FIELD_CODE_SIGNATURE] = DBUS_VALUE_SIGNATURE("ox");
+
+    da_push(msg.body, DBUS_VALUE_PATH(track_id));
+    da_push(msg.body, DBUS_VALUE_INT64(position));
+
+    if (dbus_send(dbus, msg, reply) != 0) return -1;
+    return 0;
+}
+
+int mpris_player_open_uri(struct dbus *dbus, char *player, char *uri, struct dbus_msg *reply) {
+    struct dbus_msg msg = {0};
+    msg.endian = DBUS_ENDIAN_LITTLE;
+    msg.type = DBUS_MSG_TYPE_METHOD_CALL;
+    msg.flags = DBUS_MSG_FLAG_NO_REPLY_EXPECTED;
+    msg.version = DBUS_PROTOCOL_VERSION;
+    if (dbus_serial_next(dbus, &msg.serial) != 0) return -1;
+
+    msg.fields[DBUS_FIELD_CODE_PATH] = DBUS_VALUE_PATH(MPRIS_PATH);
+    msg.fields[DBUS_FIELD_CODE_INTERFACE] = DBUS_VALUE_STRING(MPRIS_PLAYER_INTERFACE);
+    msg.fields[DBUS_FIELD_CODE_DESTINATION] = DBUS_VALUE_STRING(player);
+    msg.fields[DBUS_FIELD_CODE_MEMBER] = DBUS_VALUE_STRING("OpenUri");
+    msg.fields[DBUS_FIELD_CODE_SENDER] = DBUS_VALUE_STRING(dbus->name);
+    msg.fields[DBUS_FIELD_CODE_SIGNATURE] = DBUS_VALUE_SIGNATURE("s");
+
+    da_push(msg.body, DBUS_VALUE_STRING(uri));
+
+    if (dbus_send(dbus, msg, reply) != 0) return -1;
     return 0;
 }
 
