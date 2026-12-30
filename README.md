@@ -45,18 +45,19 @@ int main(void) {
     struct dbus dbus = {0};
     pthread_t worker = {0};
 
-    if (dbus_init(&dbus, "/run/user/1000/bus") != 0) goto out;
-    if (pthread_create(&worker, NULL, dbus_worker, &dbus) != 0) goto out;
-    if (dbus_call_hello(&dbus) != 0) goto out;
+    do {
+        if (dbus_init(&dbus, "/run/user/1000/bus") != 0) break;
+        if (pthread_create(&worker, NULL, dbus_worker, &dbus) != 0) break;
+        if (dbus_call_hello(&dbus) != 0) break;
 
-    while (g_running) {
-        dbus_handle_ready_signals(&dbus);
-        sleep(1);
-    }
+        while (g_running) {
+            dbus_handle_ready_signals(&dbus);
+            sleep(1);
+        }
+    } while (0);
 
-out:
-    if (pthread_cancel(worker) != 0) return -1;
-    if (pthread_join(worker, NULL) != 0) return -1;
+    if (pthread_cancel(worker) != 0) return 1;
+    if (pthread_join(worker, NULL) != 0) return 1;
 
     close(dbus.fd);
     return 0;
