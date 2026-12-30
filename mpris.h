@@ -94,9 +94,15 @@ int mpris_player_playback_status(struct dbus *dbus, char *player, enum mpris_pla
 int mpris_player_loop_status(struct dbus *dbus, char *player, enum mpris_loop_status *status);
 int mpris_player_position(struct dbus *dbus, char *player, uint64_t *position);
 int mpris_player_volume(struct dbus *dbus, char *player, double *volume);
+int mpris_player_rate(struct dbus *dbus, char *player, double *rate);
+int mpris_player_shuffle(struct dbus *dbus, char *player, bool *shuffle);
+int mpris_player_minimum_rate(struct dbus *dbus, char *player, double *min);
+int mpris_player_maximum_rate(struct dbus *dbus, char *player, double *max);
 
 int mpris_player_set_loop_status(struct dbus *dbus, char *player, enum mpris_loop_status status);
 int mpris_player_set_volume(struct dbus *dbus, char *player, double volume);
+int mpris_player_set_rate(struct dbus *dbus, char *player, double rate);
+int mpris_player_set_shuffle(struct dbus *dbus, char *player, bool shuffle);
 
 int mpris_player_can(struct dbus *dbus, char *player, enum mpris_permission permission, bool *can);
 
@@ -425,6 +431,78 @@ int mpris_player_volume(struct dbus *dbus, char *player, double *volume) {
     return -1;
 }
 
+int mpris_player_rate(struct dbus *dbus, char *player, double *rate) {
+    struct dbus_msg property = {0};
+    struct dbus_value value = DBUS_INIT_DOUBLE;
+
+    do {
+        if (dbus_call_get_property(dbus, MPRIS_PATH, player, MPRIS_PLAYER_INTERFACE, "Rate", &property) != 0) break;
+        if (dbus_value_unmarshal_skip(DBUS_TYPE_VARIANT, &property.buf) != 0) break;
+        if (dbus_value_unmarshal(&value, &property.buf) != 0) break;
+        *rate = value._double;
+
+        dbus_message_free(&property);
+        return 0;
+    } while (0);
+
+    dbus_message_free(&property);
+    return -1;
+}
+
+int mpris_player_shuffle(struct dbus *dbus, char *player, bool *shuffle) {
+    struct dbus_msg property = {0};
+    struct dbus_value value = DBUS_INIT_BOOLEAN;
+
+    do {
+        if (dbus_call_get_property(dbus, MPRIS_PATH, player, MPRIS_PLAYER_INTERFACE, "Shuffle", &property) != 0) break;
+        if (dbus_value_unmarshal_skip(DBUS_TYPE_VARIANT, &property.buf) != 0) break;
+        if (dbus_value_unmarshal(&value, &property.buf) != 0) break;
+        *shuffle = (bool) value.uint32;
+
+        dbus_message_free(&property);
+        return 0;
+    } while (0);
+
+    dbus_message_free(&property);
+    return -1;
+}
+
+int mpris_player_minimum_rate(struct dbus *dbus, char *player, double *min) {
+    struct dbus_msg property = {0};
+    struct dbus_value value = DBUS_INIT_DOUBLE;
+
+    do {
+        if (dbus_call_get_property(dbus, MPRIS_PATH, player, MPRIS_PLAYER_INTERFACE, "MinimumRate", &property) != 0) break;
+        if (dbus_value_unmarshal_skip(DBUS_TYPE_VARIANT, &property.buf) != 0) break;
+        if (dbus_value_unmarshal(&value, &property.buf) != 0) break;
+        *min = value._double;
+
+        dbus_message_free(&property);
+        return 0;
+    } while (0);
+
+    dbus_message_free(&property);
+    return -1;
+}
+
+int mpris_player_maximum_rate(struct dbus *dbus, char *player, double *max) {
+    struct dbus_msg property = {0};
+    struct dbus_value value = DBUS_INIT_DOUBLE;
+
+    do {
+        if (dbus_call_get_property(dbus, MPRIS_PATH, player, MPRIS_PLAYER_INTERFACE, "MaximumRate", &property) != 0) break;
+        if (dbus_value_unmarshal_skip(DBUS_TYPE_VARIANT, &property.buf) != 0) break;
+        if (dbus_value_unmarshal(&value, &property.buf) != 0) break;
+        *max = value._double;
+
+        dbus_message_free(&property);
+        return 0;
+    } while (0);
+
+    dbus_message_free(&property);
+    return -1;
+}
+
 int mpris_player_can(struct dbus *dbus, char *player, enum mpris_permission permission, bool *can) {
     char *prop = mpris_permission_label[permission];
     struct dbus_msg property = {0};
@@ -490,7 +568,63 @@ int mpris_player_set_volume(struct dbus *dbus, char *player, double volume) {
         if (dbus_call_set_property(dbus, MPRIS_PATH, player, MPRIS_PLAYER_INTERFACE, "Volume", body, &reply) != 0) break;
         if (reply.type == DBUS_MSG_TYPE_ERROR) {
             struct dbus_value error = reply.fields[DBUS_FIELD_CODE_ERROR_NAME];
-            if (error.type != DBUS_TYPE_INVALID) printf("error: mpris_player_set_loop_status: %s\n", error.string);
+            if (error.type != DBUS_TYPE_INVALID) printf("error: mpris_player_set_volume: %s\n", error.string);
+            break;
+        }
+
+        dbus_message_free(&reply);
+        return 0;
+    } while (0);
+
+    dbus_message_free(&reply);
+    return -1;
+}
+
+int mpris_player_set_rate(struct dbus *dbus, char *player, double rate) {
+    struct dbus_value values[] = {
+        DBUS_VALUE_VARIANT("d"),
+        DBUS_VALUE_DOUBLE(rate)
+    };
+
+    struct dbus_value_list body = {0};
+    body.items = values;
+    body.count = 2;
+
+    struct dbus_msg reply = {0};
+
+    do {
+        if (dbus_call_set_property(dbus, MPRIS_PATH, player, MPRIS_PLAYER_INTERFACE, "Rate", body, &reply) != 0) break;
+        if (reply.type == DBUS_MSG_TYPE_ERROR) {
+            struct dbus_value error = reply.fields[DBUS_FIELD_CODE_ERROR_NAME];
+            if (error.type != DBUS_TYPE_INVALID) printf("error: mpris_player_set_rate: %s\n", error.string);
+            break;
+        }
+
+        dbus_message_free(&reply);
+        return 0;
+    } while (0);
+
+    dbus_message_free(&reply);
+    return -1;
+}
+
+int mpris_player_set_shuffle(struct dbus *dbus, char *player, bool shuffle) {
+    struct dbus_value values[] = {
+        DBUS_VALUE_VARIANT("d"),
+        DBUS_VALUE_BOOLEAN(shuffle)
+    };
+
+    struct dbus_value_list body = {0};
+    body.items = values;
+    body.count = 2;
+
+    struct dbus_msg reply = {0};
+
+    do {
+        if (dbus_call_set_property(dbus, MPRIS_PATH, player, MPRIS_PLAYER_INTERFACE, "Shuffle", body, &reply) != 0) break;
+        if (reply.type == DBUS_MSG_TYPE_ERROR) {
+            struct dbus_value error = reply.fields[DBUS_FIELD_CODE_ERROR_NAME];
+            if (error.type != DBUS_TYPE_INVALID) printf("error: mpris_player_set_shuffle: %s\n", error.string);
             break;
         }
 
