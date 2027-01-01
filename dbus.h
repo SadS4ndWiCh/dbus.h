@@ -1,6 +1,7 @@
 #ifndef __DBUS_H
 #define __DBUS_H
 
+#include <errno.h>
 #include <stdio.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -8,6 +9,7 @@
 #include <sys/un.h>
 #include <pthread.h>
 #include <sys/socket.h>
+#include <sys/time.h>
 #include <netinet/in.h>
 
 #define da_push(arr, item) do { \
@@ -24,6 +26,11 @@
     } while (0);
 
 #define da_free(arr) free((arr).items);
+
+#define DBUS_TIME_NANO_SECONDS (1)
+#define DBUS_TIME_MICRO_SECONDS (DBUS_TIME_NANO_SECONDS * 1000)
+#define DBUS_TIME_MILI_SECONDS (DBUS_TIME_MICRO_SECONDS * 1000)
+#define DBUS_TIME_SECONDS (DBUS_TIME_MILI_SECONDS * 1000)
 
 // Core Types
 
@@ -204,6 +211,12 @@ const enum dbus_type dbus_field_code_type[] = {
 };
 
 // API Types
+
+// Timeout in seconds to wait receive message reply after sent
+// Default: 1 second
+#if !defined(DBUS_WAIT_REPLY_TIMEOUT_NS)
+#define DBUS_WAIT_REPLY_TIMEOUT_NS (1 * DBUS_TIME_SECONDS)
+#endif
 
 struct dbus_buffer {
     char *data;
@@ -926,8 +939,22 @@ int dbus_send(struct dbus *dbus, struct dbus_msg msg, struct dbus_msg *reply) {
     free(buf.data);
 
     if (reply != NULL) {
+        struct timespec timeout = {0};
+        int retcode = 0;
+
         pthread_mutex_lock(&dbus->mut);
-        while (!pending.completed) pthread_cond_wait(&pending.cond, &dbus->mut);
+        clock_gettime(CLOCK_MONOTONIC, &timeout);
+        timeout.tv_sec += DBUS_WAIT_REPLY_TIMEOUT_NS / DBUS_TIME_SECONDS;
+        timeout.tv_nsec += DBUS_WAIT_REPLY_TIMEOUT_NS % DBUS_TIME_SECONDS;
+
+        while (!pending.completed && retcode != ETIMEDOUT) {
+            retcode = pthread_cond_timedwait(&pending.cond, &dbus->mut, &timeout);
+        }
+
+        if (retcode == ETIMEDOUT) {
+            return -1;
+        }
+
         for (uint32_t i = 0; i < dbus->pendings.count; ++i) {
             if (dbus->pendings.items[i]->serial == msg.serial) {
                 dbus->pendings.items[i] = dbus->pendings.items[dbus->pendings.count - 1];
