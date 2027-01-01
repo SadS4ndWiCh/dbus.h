@@ -17,6 +17,7 @@ void signal_handler(int sig) {
 }
 
 struct player_info {
+    char *track_id;
     char *name;
     char *music_title;
     uint64_t length;
@@ -83,13 +84,16 @@ static int fetch_player_metadata(struct dbus *dbus, struct player_info *info) {
     mpris_metadata_bitset_t fields = 0;
     fields |= MPRIS_METADATA_TITLE;
     fields |= MPRIS_METADATA_LENGTH;
+    fields |= MPRIS_METADATA_TRACK_ID;
 
     struct mpris_metadata metadata = {0};
     if (mpris_player_metadata(dbus, info->name, fields, &metadata) != 0) return -1;
     
     if (info->music_title != NULL) free(info->music_title);
+    if (info->track_id != NULL) free(info->track_id);
     info->music_title = metadata.title;
     info->length = metadata.length;
+    info->track_id = metadata.track_id;
 
     return 0;
 }
@@ -164,7 +168,7 @@ static void on_music_update(struct dbus_signal_data *data) {
     struct dbus_value interface = DBUS_INIT_STRING;
     if (dbus_value_unmarshal(&interface, &signal->buf) != 0) return;
 
-    if (strcmp(MPRIS_PLAYER_INTERFACE, interface.string) == 0) {
+    if (strcmp(MPRIS_INTERFACE_PLAYER, interface.string) == 0) {
         handle_change_player_interface(data->dbus, info, signal);
     }
 }
