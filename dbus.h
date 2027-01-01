@@ -943,7 +943,7 @@ int dbus_send(struct dbus *dbus, struct dbus_msg msg, struct dbus_msg *reply) {
         int retcode = 0;
 
         pthread_mutex_lock(&dbus->mut);
-        clock_gettime(CLOCK_MONOTONIC, &timeout);
+        clock_gettime(CLOCK_REALTIME, &timeout);
         timeout.tv_sec += DBUS_WAIT_REPLY_TIMEOUT_NS / DBUS_TIME_SECONDS;
         timeout.tv_nsec += DBUS_WAIT_REPLY_TIMEOUT_NS % DBUS_TIME_SECONDS;
 
