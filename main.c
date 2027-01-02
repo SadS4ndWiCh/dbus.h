@@ -50,7 +50,7 @@ static int dbus_setup(struct dbus *dbus, pthread_t *worker) {
 static int dbus_free(struct dbus *dbus, pthread_t *worker) {
     for (uint32_t i = 0; i < dbus->signals.count; ++i) {
         struct dbus_signal signal = dbus->signals.items[i];
-        if (dbus_signal_remove(dbus, signal) != 0) {
+        if (dbus_call_signal_remove(dbus, signal) != 0) {
             fprintf(stderr, "error: dbus_signal_remove: failed to remove signal '%s'\n", signal.member);
         }
     }
@@ -58,6 +58,39 @@ static int dbus_free(struct dbus *dbus, pthread_t *worker) {
     if (pthread_cancel(*worker) != 0) return -1;
     if (pthread_join(*worker, NULL) != 0) return -1;
     close(dbus->fd);
+    return 0;
+}
+
+void client_method_example(struct dbus_method_data *data) {
+    uint32_t serial = data->msg.serial;
+    char *sender = data->msg.fields[DBUS_FIELD_CODE_SENDER].string;
+
+    struct dbus_msg msg = {0};
+    msg.endian = DBUS_ENDIAN_LITTLE;
+    msg.type = DBUS_MSG_TYPE_ERROR;
+    msg.flags = 0;
+    msg.version = DBUS_PROTOCOL_VERSION;
+    if (dbus_serial_next(data->dbus, &msg.serial) != 0) return;
+
+    msg.fields[DBUS_FIELD_CODE_DESTINATION] = DBUS_VALUE_STRING(sender);
+    msg.fields[DBUS_FIELD_CODE_SENDER] = DBUS_VALUE_STRING(data->dbus->name);
+    msg.fields[DBUS_FIELD_CODE_ERROR_NAME] = DBUS_VALUE_STRING("org.freedesktop.DBus.Error.UnknownMethod");
+    msg.fields[DBUS_FIELD_CODE_REPLY_SERIAL] = DBUS_VALUE_UINT32(serial);
+    msg.fields[DBUS_FIELD_CODE_SIGNATURE] = DBUS_VALUE_SIGNATURE("s");
+
+    da_push(msg.body, DBUS_VALUE_STRING("Just got it wrong"));
+    dbus_send(data->dbus, msg, NULL);
+}
+
+static int client_setup_methods(struct dbus *dbus) {
+    struct dbus_method method_example = {
+        .interface = "org.music.Sample",
+        .member = "Example",
+        .handler = client_method_example,
+        .data = NULL
+    };
+
+    if (dbus_client_method_add(dbus, method_example) != 0) return -1;
     return 0;
 }
 
@@ -192,7 +225,7 @@ static int create_players_signals(struct dbus *dbus, struct players_info *player
         };
 
         dbus_message_free(&owner);
-        if (dbus_signal_add(dbus, signal) != 0) return -1;
+        if (dbus_call_signal_add(dbus, signal) != 0) return -1;
     }
 
     return 0;
@@ -223,6 +256,7 @@ static void render(struct players_info *players) {
 static void loop(struct dbus *dbus, struct players_info *players) {
     while (g_running) {
         dbus_handle_ready_signals(dbus);
+        dbus_handle_ready_methods(dbus);
         update(dbus, players);
         render(players);
         sleep(1);
@@ -243,6 +277,7 @@ int main(void) {
         if (get_all_players(&dbus, &players) != 0) break;
         if (create_players_signals(&dbus, &players) != 0) break;
         if (initial_fetch_players(&dbus, &players) != 0) break;
+        if (client_setup_methods(&dbus) != 0) break;
 
         loop(&dbus, &players);
     } while (0);
