@@ -308,6 +308,37 @@ struct dbus_signal_data {
     void *data;
 };
 
+struct dbus_method_data {
+    struct dbus *dbus;
+    void *data;
+    struct dbus_msg msg;
+};
+
+struct dbus_method {
+    char *member;
+    char *interface;
+    void (*handler)(struct dbus_method_data *data);
+    void *data;
+};
+
+struct dbus_method_ready {
+    struct dbus_msg msg;
+    uint32_t index;
+};
+
+struct dbus_methods_ready {
+    struct dbus_method_ready *items;
+    uint32_t count;
+    uint32_t capacity;
+};
+
+struct dbus_methods {
+    struct dbus_method *items;
+    uint32_t count;
+    uint32_t capacity;
+    struct dbus_methods_ready ready;
+};
+
 struct dbus {
     int fd;
     uint32_t serial;
@@ -316,6 +347,7 @@ struct dbus {
     struct dbus_pendings pendings;
     struct dbus_signals signals;
     struct dbus_signals_ready signals_ready;
+    struct dbus_methods methods;
     pthread_mutex_t mut;
 };
 
@@ -324,9 +356,11 @@ void* dbus_worker(void *data);
 
 int dbus_init(struct dbus *dbus, const char *path);
 int dbus_serial_next(struct dbus *dbus, uint32_t *serial);
+int dbus_handle_method(struct dbus *dbus, struct dbus_msg msg);
 int dbus_handle_reply(struct dbus *dbus, struct dbus_msg msg);
 int dbus_handle_signal(struct dbus *dbus, struct dbus_msg msg);
 int dbus_handle_ready_signals(struct dbus *dbus);
+int dbus_handle_ready_methods(struct dbus *dbus);
 
 int dbus_type_get_size(enum dbus_type type, uint32_t *bytes);
 
@@ -393,8 +427,12 @@ struct dbus_match_rule {
 
 int dbus_call_match_rule_add(struct dbus *dbus, struct dbus_match_rule rule, struct dbus_msg *reply);
 int dbus_call_match_rule_remove(struct dbus *dbus, struct dbus_match_rule rule, struct dbus_msg *reply);
-int dbus_signal_add(struct dbus *dbus, struct dbus_signal signal);
-int dbus_signal_remove(struct dbus *dbus, struct dbus_signal signal);
+int dbus_call_signal_add(struct dbus *dbus, struct dbus_signal signal);
+int dbus_call_signal_remove(struct dbus *dbus, struct dbus_signal signal);
+
+// Setup methods
+int dbus_client_method_add(struct dbus *dbus, struct dbus_method method);
+int dbus_client_method_remove(struct dbus *dbus, struct dbus_method method);
 
 #define DBUS_VALUE_BOOLEAN(value) ((struct dbus_value) { .type = DBUS_TYPE_BOOLEAN, .uint32 = (value) })
 #define DBUS_VALUE_BYTE(value) ((struct dbus_value) { .type = DBUS_TYPE_BYTE, .uint8 = (value) })
@@ -480,6 +518,9 @@ void* dbus_worker(void *data) {
         }
 
         switch (msg.type) {
+            case DBUS_MSG_TYPE_METHOD_CALL: {
+                dbus_handle_method(dbus, msg);
+            } break;
             case DBUS_MSG_TYPE_METHOD_RETURN:
             case DBUS_MSG_TYPE_ERROR: {
                 dbus_handle_reply(dbus, msg);
@@ -494,22 +535,45 @@ void* dbus_worker(void *data) {
     return NULL;
 }
 
-int dbus_handle_reply(struct dbus *dbus, struct dbus_msg msg) {
-    uint32_t serial = msg.fields[DBUS_FIELD_CODE_REPLY_SERIAL].uint32;
-    uint8_t found = 0;
+int dbus_handle_method(struct dbus *dbus, struct dbus_msg msg) {
+    const char *member = msg.fields[DBUS_FIELD_CODE_MEMBER].string;
+    const char *interface = msg.fields[DBUS_FIELD_CODE_INTERFACE].string;
+    bool found = false;
 
     pthread_mutex_lock(&dbus->mut);
-    for (uint32_t i = 0; i < dbus->pendings.count; ++i) {
+    for (uint32_t i = 0; i < dbus->methods.count && !found; ++i) {
+        struct dbus_method method = dbus->methods.items[i];
+        if (strcmp(method.member, member) != 0) continue;
+        if (strcmp(method.interface, interface) != 0) continue;
+
+        found = true;
+
+        struct dbus_method_ready ready = {0};
+        ready.index = i;
+        ready.msg = msg;
+        da_push(dbus->methods.ready, ready);
+    }
+    pthread_mutex_unlock(&dbus->mut);
+
+    if (!found) dbus_message_free(&msg);
+    return 0;
+}
+
+int dbus_handle_reply(struct dbus *dbus, struct dbus_msg msg) {
+    uint32_t serial = msg.fields[DBUS_FIELD_CODE_REPLY_SERIAL].uint32;
+    bool found = false;
+
+    pthread_mutex_lock(&dbus->mut);
+    for (uint32_t i = 0; i < dbus->pendings.count && !found; ++i) {
         struct dbus_pending *pending = dbus->pendings.items[i];
         if (pending->serial == serial) {
-            found = 1;
+            found = true;
             *pending->reply = msg;
             pending->completed = true;
             pthread_cond_signal(&pending->cond);
-            break;
         }
     }
-    if (found == 0) dbus_message_free(&msg);
+    if (!found) dbus_message_free(&msg);
     pthread_mutex_unlock(&dbus->mut);
     return 0;
 }
@@ -534,6 +598,26 @@ int dbus_handle_signal(struct dbus *dbus, struct dbus_msg msg) {
     }
 
     if (found == 0) dbus_message_free(&msg);
+    pthread_mutex_unlock(&dbus->mut);
+    return 0;
+}
+
+int dbus_handle_ready_methods(struct dbus *dbus) {
+    pthread_mutex_lock(&dbus->mut);
+    for (uint32_t i = 0; i < dbus->methods.ready.count; ++i) {
+        struct dbus_method_ready ready = dbus->methods.ready.items[i];
+        struct dbus_method method = dbus->methods.items[ready.index];
+        struct dbus_method_data data = {
+            .dbus = dbus,
+            .msg = ready.msg,
+            .data = method.data
+        };
+        pthread_mutex_unlock(&dbus->mut);
+        method.handler(&data);
+        pthread_mutex_lock(&dbus->mut);
+        dbus_message_free(&ready.msg);
+    }
+    dbus->methods.ready.count = 0;
     pthread_mutex_unlock(&dbus->mut);
     return 0;
 }
@@ -937,6 +1021,7 @@ int dbus_send(struct dbus *dbus, struct dbus_msg msg, struct dbus_msg *reply) {
 
     write(dbus->fd, buf.data, buf.count);
     free(buf.data);
+    if (msg.body.items != NULL) free(msg.body.items);
 
     if (reply != NULL) {
         struct timespec timeout = {0};
@@ -1186,7 +1271,7 @@ int dbus_call_match_rule_remove(struct dbus *dbus, struct dbus_match_rule rule, 
     return 0;
 }
 
-int dbus_signal_add(struct dbus *dbus, struct dbus_signal signal) {
+int dbus_call_signal_add(struct dbus *dbus, struct dbus_signal signal) {
     struct dbus_match_rule_field fields[] = {
         DBUS_MATCH_FIELD_TYPE("signal"),
         DBUS_MATCH_FIELD_SENDER(signal.sender),
@@ -1224,7 +1309,7 @@ fail:
     return -1;
 }
 
-int dbus_signal_remove(struct dbus *dbus, struct dbus_signal signal) {
+int dbus_call_signal_remove(struct dbus *dbus, struct dbus_signal signal) {
     struct dbus_match_rule_field fields[] = {
         DBUS_MATCH_FIELD_TYPE("signal"),
         DBUS_MATCH_FIELD_SENDER(signal.sender),
@@ -1268,6 +1353,43 @@ int dbus_signal_remove(struct dbus *dbus, struct dbus_signal signal) {
 fail:
     dbus_message_free(&reply);
     return -1;
+}
+
+// Setup methods
+int dbus_client_method_add(struct dbus *dbus, struct dbus_method new_method) {
+    bool exists = false;
+
+    pthread_mutex_lock(&dbus->mut);
+    for (uint32_t i = 0; i < dbus->methods.count && !exists; ++i) {
+        struct dbus_method method = dbus->methods.items[i];
+        if (strcmp(method.interface, new_method.interface) != 0) continue;
+        if (strcmp(method.member, new_method.member) != 0) continue;
+
+        exists = true;
+    }
+
+    if (!exists) da_push(dbus->methods, new_method)
+    pthread_mutex_unlock(&dbus->mut);
+
+    if (exists) return -1;
+    return 0;
+}
+
+int dbus_client_method_remove(struct dbus *dbus, struct dbus_method new_method) {
+    bool found = false;
+    pthread_mutex_lock(&dbus->mut);
+    for (uint32_t i = 0; i < dbus->methods.count && !found; ++i) {
+        struct dbus_method method = dbus->methods.items[i];
+        if (strcmp(method.interface, new_method.interface) != 0) continue;
+        if (strcmp(method.member, new_method.member) != 0) continue;
+
+        found = true;
+
+        dbus->methods.items[i] = dbus->methods.items[dbus->methods.count - 1];
+        dbus->methods.count -= 1;
+    }
+    pthread_mutex_unlock(&dbus->mut);
+    return 0;
 }
 
 #endif // DBUS_IMPLEMENTATION
