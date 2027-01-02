@@ -355,7 +355,7 @@ uint32_t dbus_alignment(uint32_t operand, uint8_t base);
 void* dbus_worker(void *data);
 
 int dbus_init(struct dbus *dbus, const char *path);
-int dbus_serial_next(struct dbus *dbus, uint32_t *serial);
+void dbus_serial_next(struct dbus *dbus, uint32_t *serial);
 int dbus_handle_method(struct dbus *dbus, struct dbus_msg msg);
 int dbus_handle_reply(struct dbus *dbus, struct dbus_msg msg);
 int dbus_handle_signal(struct dbus *dbus, struct dbus_msg msg);
@@ -642,9 +642,8 @@ int dbus_handle_ready_signals(struct dbus *dbus) {
     return 0;
 }
 
-int dbus_serial_next(struct dbus *dbus, uint32_t *serial) {
+void dbus_serial_next(struct dbus *dbus, uint32_t *serial) {
     *serial = ++dbus->serial;
-    return 0;
 }
 
 int dbus_type_get_size(enum dbus_type type, uint32_t *bytes) {
@@ -1093,7 +1092,7 @@ int dbus_call_hello(struct dbus *dbus) {
     msg.type = DBUS_MSG_TYPE_METHOD_CALL;
     msg.flags = 0;
     msg.version = DBUS_PROTOCOL_VERSION;
-    if (dbus_serial_next(dbus, &msg.serial) != 0) return -1;
+    dbus_serial_next(dbus, &msg.serial);
 
     msg.fields[DBUS_FIELD_CODE_PATH] = DBUS_VALUE_PATH("/org/freedesktop/DBus");
     msg.fields[DBUS_FIELD_CODE_INTERFACE] = DBUS_VALUE_STRING("org.freedesktop.DBus");
@@ -1126,7 +1125,7 @@ int dbus_call_list_names(struct dbus *dbus, struct dbus_msg *reply) {
     msg.type = DBUS_MSG_TYPE_METHOD_CALL;
     msg.flags = 0;
     msg.version = DBUS_PROTOCOL_VERSION;
-    if (dbus_serial_next(dbus, &msg.serial) != 0) return -1;
+    dbus_serial_next(dbus, &msg.serial);
 
     msg.fields[DBUS_FIELD_CODE_PATH] = DBUS_VALUE_PATH("/org/freedesktop/DBus");
     msg.fields[DBUS_FIELD_CODE_INTERFACE] = DBUS_VALUE_STRING("org.freedesktop.DBus");
@@ -1145,7 +1144,7 @@ int dbus_call_set_property(struct dbus *dbus, char *path, char *destination, cha
     msg.type = DBUS_MSG_TYPE_METHOD_CALL;
     msg.flags = 0;
     msg.version = DBUS_PROTOCOL_VERSION;
-    if (dbus_serial_next(dbus, &msg.serial) != 0) return -1;
+    dbus_serial_next(dbus, &msg.serial);
 
     msg.fields[DBUS_FIELD_CODE_PATH] = DBUS_VALUE_PATH(path);
     msg.fields[DBUS_FIELD_CODE_INTERFACE] = DBUS_VALUE_STRING("org.freedesktop.DBus.Properties");
@@ -1171,7 +1170,7 @@ int dbus_call_get_property(struct dbus *dbus, char *path, char *destination, cha
     msg.type = DBUS_MSG_TYPE_METHOD_CALL;
     msg.flags = 0;
     msg.version = DBUS_PROTOCOL_VERSION;
-    if (dbus_serial_next(dbus, &msg.serial) != 0) return -1;
+    dbus_serial_next(dbus, &msg.serial);
 
     msg.fields[DBUS_FIELD_CODE_PATH] = DBUS_VALUE_PATH(path);
     msg.fields[DBUS_FIELD_CODE_INTERFACE] = DBUS_VALUE_STRING("org.freedesktop.DBus.Properties");
@@ -1194,7 +1193,7 @@ int dbus_call_get_name_owner(struct dbus *dbus, char *owner, struct dbus_msg *re
     msg.type = DBUS_MSG_TYPE_METHOD_CALL;
     msg.flags = 0;
     msg.version = DBUS_PROTOCOL_VERSION;
-    if (dbus_serial_next(dbus, &msg.serial) != 0) return -1;
+    dbus_serial_next(dbus, &msg.serial);
 
     msg.fields[DBUS_FIELD_CODE_PATH] = DBUS_VALUE_PATH("/org/freedesktop/DBus");
     msg.fields[DBUS_FIELD_CODE_INTERFACE] = DBUS_VALUE_STRING("org.freedesktop.DBus");
@@ -1216,7 +1215,7 @@ int dbus_call_match_rule_add(struct dbus *dbus, struct dbus_match_rule rule, str
     msg.type = DBUS_MSG_TYPE_METHOD_CALL;
     msg.flags = 0;
     msg.version = DBUS_PROTOCOL_VERSION;
-    if (dbus_serial_next(dbus, &msg.serial) != 0) return -1;
+    dbus_serial_next(dbus, &msg.serial);
 
     msg.fields[DBUS_FIELD_CODE_PATH] = DBUS_VALUE_PATH("/org/freedesktop/DBus");
     msg.fields[DBUS_FIELD_CODE_INTERFACE] = DBUS_VALUE_STRING("org.freedesktop.DBus");
@@ -1248,7 +1247,7 @@ int dbus_call_match_rule_remove(struct dbus *dbus, struct dbus_match_rule rule, 
     msg.type = DBUS_MSG_TYPE_METHOD_CALL;
     msg.flags = 0;
     msg.version = DBUS_PROTOCOL_VERSION;
-    if (dbus_serial_next(dbus, &msg.serial) != 0) return -1;
+    dbus_serial_next(dbus, &msg.serial);
 
     msg.fields[DBUS_FIELD_CODE_PATH] = DBUS_VALUE_PATH("/org/freedesktop/DBus");
     msg.fields[DBUS_FIELD_CODE_INTERFACE] = DBUS_VALUE_STRING("org.freedesktop.DBus");

@@ -70,7 +70,7 @@ void client_method_example(struct dbus_method_data *data) {
     msg.type = DBUS_MSG_TYPE_ERROR;
     msg.flags = 0;
     msg.version = DBUS_PROTOCOL_VERSION;
-    if (dbus_serial_next(data->dbus, &msg.serial) != 0) return;
+    dbus_serial_next(data->dbus, &msg.serial);
 
     msg.fields[DBUS_FIELD_CODE_DESTINATION] = DBUS_VALUE_STRING(sender);
     msg.fields[DBUS_FIELD_CODE_SENDER] = DBUS_VALUE_STRING(data->dbus->name);

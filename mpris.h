@@ -185,7 +185,7 @@ int mpris_player_next(struct dbus *dbus, char *player, struct dbus_msg *reply) {
     msg.type = DBUS_MSG_TYPE_METHOD_CALL;
     msg.flags = DBUS_MSG_FLAG_NO_REPLY_EXPECTED;
     msg.version = DBUS_PROTOCOL_VERSION;
-    if (dbus_serial_next(dbus, &msg.serial) != 0) return -1;
+    dbus_serial_next(dbus, &msg.serial);
 
     msg.fields[DBUS_FIELD_CODE_PATH] = DBUS_VALUE_PATH(MPRIS_PATH);
     msg.fields[DBUS_FIELD_CODE_INTERFACE] = DBUS_VALUE_STRING(MPRIS_INTERFACE_PLAYER);
@@ -203,7 +203,7 @@ int mpris_player_previous(struct dbus *dbus, char *player, struct dbus_msg *repl
     msg.type = DBUS_MSG_TYPE_METHOD_CALL;
     msg.flags = DBUS_MSG_FLAG_NO_REPLY_EXPECTED;
     msg.version = DBUS_PROTOCOL_VERSION;
-    if (dbus_serial_next(dbus, &msg.serial) != 0) return -1;
+    dbus_serial_next(dbus, &msg.serial);
 
     msg.fields[DBUS_FIELD_CODE_PATH] = DBUS_VALUE_PATH(MPRIS_PATH);
     msg.fields[DBUS_FIELD_CODE_INTERFACE] = DBUS_VALUE_STRING(MPRIS_INTERFACE_PLAYER);
@@ -221,7 +221,7 @@ int mpris_player_pause(struct dbus *dbus, char *player, struct dbus_msg *reply) 
     msg.type = DBUS_MSG_TYPE_METHOD_CALL;
     msg.flags = DBUS_MSG_FLAG_NO_REPLY_EXPECTED;
     msg.version = DBUS_PROTOCOL_VERSION;
-    if (dbus_serial_next(dbus, &msg.serial) != 0) return -1;
+    dbus_serial_next(dbus, &msg.serial);
 
     msg.fields[DBUS_FIELD_CODE_PATH] = DBUS_VALUE_PATH(MPRIS_PATH);
     msg.fields[DBUS_FIELD_CODE_INTERFACE] = DBUS_VALUE_STRING(MPRIS_INTERFACE_PLAYER);
@@ -239,7 +239,7 @@ int mpris_player_playpause(struct dbus *dbus, char *player, struct dbus_msg *rep
     msg.type = DBUS_MSG_TYPE_METHOD_CALL;
     msg.flags = DBUS_MSG_FLAG_NO_REPLY_EXPECTED;
     msg.version = DBUS_PROTOCOL_VERSION;
-    if (dbus_serial_next(dbus, &msg.serial) != 0) return -1;
+    dbus_serial_next(dbus, &msg.serial);
 
     msg.fields[DBUS_FIELD_CODE_PATH] = DBUS_VALUE_PATH(MPRIS_PATH);
     msg.fields[DBUS_FIELD_CODE_INTERFACE] = DBUS_VALUE_STRING(MPRIS_INTERFACE_PLAYER);
@@ -257,7 +257,7 @@ int mpris_player_stop(struct dbus *dbus, char *player, struct dbus_msg *reply) {
     msg.type = DBUS_MSG_TYPE_METHOD_CALL;
     msg.flags = DBUS_MSG_FLAG_NO_REPLY_EXPECTED;
     msg.version = DBUS_PROTOCOL_VERSION;
-    if (dbus_serial_next(dbus, &msg.serial) != 0) return -1;
+    dbus_serial_next(dbus, &msg.serial);
 
     msg.fields[DBUS_FIELD_CODE_PATH] = DBUS_VALUE_PATH(MPRIS_PATH);
     msg.fields[DBUS_FIELD_CODE_INTERFACE] = DBUS_VALUE_STRING(MPRIS_INTERFACE_PLAYER);
@@ -275,7 +275,7 @@ int mpris_player_play(struct dbus *dbus, char *player, struct dbus_msg *reply) {
     msg.type = DBUS_MSG_TYPE_METHOD_CALL;
     msg.flags = DBUS_MSG_FLAG_NO_REPLY_EXPECTED;
     msg.version = DBUS_PROTOCOL_VERSION;
-    if (dbus_serial_next(dbus, &msg.serial) != 0) return -1;
+    dbus_serial_next(dbus, &msg.serial);
 
     msg.fields[DBUS_FIELD_CODE_PATH] = DBUS_VALUE_PATH(MPRIS_PATH);
     msg.fields[DBUS_FIELD_CODE_INTERFACE] = DBUS_VALUE_STRING(MPRIS_INTERFACE_PLAYER);
@@ -293,7 +293,7 @@ int mpris_player_seek(struct dbus *dbus, char *player, int64_t offset, struct db
     msg.type = DBUS_MSG_TYPE_METHOD_CALL;
     msg.flags = DBUS_MSG_FLAG_NO_REPLY_EXPECTED;
     msg.version = DBUS_PROTOCOL_VERSION;
-    if (dbus_serial_next(dbus, &msg.serial) != 0) return -1;
+    dbus_serial_next(dbus, &msg.serial);
 
     msg.fields[DBUS_FIELD_CODE_PATH] = DBUS_VALUE_PATH(MPRIS_PATH);
     msg.fields[DBUS_FIELD_CODE_INTERFACE] = DBUS_VALUE_STRING(MPRIS_INTERFACE_PLAYER);
@@ -314,7 +314,7 @@ int mpris_player_set_position(struct dbus *dbus, char *player, char *track_id, i
     msg.type = DBUS_MSG_TYPE_METHOD_CALL;
     msg.flags = DBUS_MSG_FLAG_NO_REPLY_EXPECTED;
     msg.version = DBUS_PROTOCOL_VERSION;
-    if (dbus_serial_next(dbus, &msg.serial) != 0) return -1;
+    dbus_serial_next(dbus, &msg.serial);
 
     msg.fields[DBUS_FIELD_CODE_PATH] = DBUS_VALUE_PATH(MPRIS_PATH);
     msg.fields[DBUS_FIELD_CODE_INTERFACE] = DBUS_VALUE_STRING(MPRIS_INTERFACE_PLAYER);
@@ -336,7 +336,7 @@ int mpris_player_open_uri(struct dbus *dbus, char *player, char *uri, struct dbu
     msg.type = DBUS_MSG_TYPE_METHOD_CALL;
     msg.flags = DBUS_MSG_FLAG_NO_REPLY_EXPECTED;
     msg.version = DBUS_PROTOCOL_VERSION;
-    if (dbus_serial_next(dbus, &msg.serial) != 0) return -1;
+    dbus_serial_next(dbus, &msg.serial);
 
     msg.fields[DBUS_FIELD_CODE_PATH] = DBUS_VALUE_PATH(MPRIS_PATH);
     msg.fields[DBUS_FIELD_CODE_INTERFACE] = DBUS_VALUE_STRING(MPRIS_INTERFACE_PLAYER);
