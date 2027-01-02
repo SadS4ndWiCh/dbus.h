@@ -316,6 +316,15 @@ DBUSDEF enum dbus_status dbus_client_method_remove(struct dbus *dbus, struct dbu
 
 DBUSDEF enum dbus_status dbus_client_reply_error(struct dbus *dbus, uint32_t serial, char *destination, char *error_name, char *error_description);
 
+#ifndef DBUS_TEMP_CAPACITY
+#define DBUS_TEMP_CAPACITY (4 * 1024 * 1024)
+#endif
+
+DBUSDEF void *dbus_temp_alloc(size_t size);
+DBUSDEF size_t dbus_temp_save(void);
+DBUSDEF void dbus_temp_rewind(size_t mark);
+DBUSDEF void *dbus_temp_vsnprintf(char *fmt, va_list ap);
+
 enum dbus_log_level {
     DBUS_LOG_INFO,
     DBUS_LOG_WARNING,
@@ -1449,6 +1458,42 @@ DBUSDEF enum dbus_status dbus_client_reply_error(struct dbus *dbus, uint32_t ser
 
     if (dbus_send(dbus, msg, NULL) != DBUS_STATUS_OK) return DBUS_STATUS_ERROR;
     return DBUS_STATUS_OK;
+}
+
+static struct {
+    char data[DBUS_TEMP_CAPACITY];
+    size_t count;
+} dbus__temp_buffer = {0};
+DBUSDEF void *dbus_temp_alloc(size_t size) {
+    if (dbus__temp_buffer.count + size > DBUS_TEMP_CAPACITY) return NULL;
+    
+    void *ptr = dbus__temp_buffer.data + dbus__temp_buffer.count;
+    dbus__temp_buffer.count += size;
+    return ptr;
+}
+
+DBUSDEF size_t dbus_temp_save(void) {
+    return dbus__temp_buffer.count;
+}
+
+DBUSDEF void dbus_temp_rewind(size_t mark) {
+    dbus__temp_buffer.count = mark;
+}
+
+DBUSDEF void *dbus_temp_vsnprintf(char *fmt, va_list ap) {
+    va_list args;
+    va_copy(args, ap);
+    size_t bytes = vsnprintf(NULL, 0, fmt, args);
+    va_end(args);
+
+    char *str = dbus_temp_alloc(bytes + 1);
+    if (str == NULL) return NULL;
+
+    va_copy(args, ap);
+    vsnprintf(str, bytes + 1, fmt, args);
+    va_end(args);
+
+    return str;
 }
 
 static dbus_log_handler *dbus__log_handler = NULL;

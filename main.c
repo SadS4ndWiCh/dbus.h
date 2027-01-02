@@ -1,7 +1,6 @@
 #include <stdio.h>
 #include <signal.h>
 
-#define DBUS_STATIC
 #define DBUS_IMPLEMENTATION
 #include "dbus.h"
 #undef DBUS_IMPLEMENTATION
@@ -246,7 +245,7 @@ static void render(struct players_info *players) {
 }
 
 static void loop(struct dbus *dbus, struct players_info *players) {
-    dbus_log(DBUS_LOG_INFO, "Loop started\n");
+    dbus_log(DBUS_LOG_INFO, "Loop started");
     while (g_running) {
         dbus_handle_ready_signals(dbus);
         dbus_handle_ready_methods(dbus);
