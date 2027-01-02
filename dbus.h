@@ -434,6 +434,10 @@ int dbus_call_signal_remove(struct dbus *dbus, struct dbus_signal signal);
 int dbus_client_method_add(struct dbus *dbus, struct dbus_method method);
 int dbus_client_method_remove(struct dbus *dbus, struct dbus_method method);
 
+// Reply helpers
+
+int dbus_client_reply_error(struct dbus *dbus, uint32_t serial, char *destination, char *error_name, char *error_description);
+
 #define DBUS_VALUE_BOOLEAN(value) ((struct dbus_value) { .type = DBUS_TYPE_BOOLEAN, .uint32 = (value) })
 #define DBUS_VALUE_BYTE(value) ((struct dbus_value) { .type = DBUS_TYPE_BYTE, .uint8 = (value) })
 #define DBUS_VALUE_INT16(value) ((struct dbus_value) { .type = DBUS_TYPE_INT16, .uint16 = (value) })
@@ -1393,6 +1397,28 @@ int dbus_client_method_remove(struct dbus *dbus, struct dbus_method new_method) 
         dbus->methods.count -= 1;
     }
     pthread_mutex_unlock(&dbus->mut);
+    return 0;
+}
+
+int dbus_client_reply_error(struct dbus *dbus, uint32_t serial, char *destination, char *error_name, char *error_description) {
+    struct dbus_msg msg = {0};
+    msg.endian = DBUS_ENDIAN_LITTLE;
+    msg.type = DBUS_MSG_TYPE_ERROR;
+    msg.flags = 0;
+    msg.version = DBUS_PROTOCOL_VERSION;
+    dbus_serial_next(dbus, &msg.serial);
+
+    msg.fields[DBUS_FIELD_CODE_DESTINATION] = DBUS_VALUE_STRING(destination);
+    msg.fields[DBUS_FIELD_CODE_SENDER] = DBUS_VALUE_STRING(dbus->name);
+    msg.fields[DBUS_FIELD_CODE_ERROR_NAME] = DBUS_VALUE_STRING(error_name);
+    msg.fields[DBUS_FIELD_CODE_REPLY_SERIAL] = DBUS_VALUE_UINT32(serial);
+    
+    if (error_description != NULL) {
+        msg.fields[DBUS_FIELD_CODE_SIGNATURE] = DBUS_VALUE_SIGNATURE("s");
+        da_push(msg.body, DBUS_VALUE_STRING(error_description));
+    }
+
+    if (dbus_send(dbus, msg, NULL) != 0) return -1;
     return 0;
 }
 

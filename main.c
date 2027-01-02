@@ -64,22 +64,10 @@ static int dbus_free(struct dbus *dbus, pthread_t *worker) {
 void client_method_example(struct dbus_method_data *data) {
     uint32_t serial = data->msg.serial;
     char *sender = data->msg.fields[DBUS_FIELD_CODE_SENDER].string;
+    char *error_name = "org.freedesktop.DBus.Error.UnknownMethod";
+    char *error_description = "Just got it wrong";
 
-    struct dbus_msg msg = {0};
-    msg.endian = DBUS_ENDIAN_LITTLE;
-    msg.type = DBUS_MSG_TYPE_ERROR;
-    msg.flags = 0;
-    msg.version = DBUS_PROTOCOL_VERSION;
-    dbus_serial_next(data->dbus, &msg.serial);
-
-    msg.fields[DBUS_FIELD_CODE_DESTINATION] = DBUS_VALUE_STRING(sender);
-    msg.fields[DBUS_FIELD_CODE_SENDER] = DBUS_VALUE_STRING(data->dbus->name);
-    msg.fields[DBUS_FIELD_CODE_ERROR_NAME] = DBUS_VALUE_STRING("org.freedesktop.DBus.Error.UnknownMethod");
-    msg.fields[DBUS_FIELD_CODE_REPLY_SERIAL] = DBUS_VALUE_UINT32(serial);
-    msg.fields[DBUS_FIELD_CODE_SIGNATURE] = DBUS_VALUE_SIGNATURE("s");
-
-    da_push(msg.body, DBUS_VALUE_STRING("Just got it wrong"));
-    dbus_send(data->dbus, msg, NULL);
+    dbus_client_reply_error(data->dbus, serial, sender, error_name, error_description);
 }
 
 static int client_setup_methods(struct dbus *dbus) {
