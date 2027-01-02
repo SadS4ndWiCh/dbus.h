@@ -41,16 +41,16 @@ const char *playback_status_label[] = {
 };
 
 static int dbus_setup(struct dbus *dbus, pthread_t *worker) {
-    if (dbus_init(dbus, "/run/user/1000/bus") != 0) return -1;
+    if (dbus_init(dbus, "/run/user/1000/bus") != DBUS_STATUS_OK) return -1;
     if (pthread_create(worker, NULL, dbus_worker, dbus) != 0) return -1;
-    if (dbus_call_hello(dbus) != 0) return -1;
+    if (dbus_call_hello(dbus) != DBUS_STATUS_OK) return -1;
     return 0;
 }
 
 static int dbus_free(struct dbus *dbus, pthread_t *worker) {
     for (uint32_t i = 0; i < dbus->signals.count; ++i) {
         struct dbus_signal signal = dbus->signals.items[i];
-        if (dbus_call_signal_remove(dbus, signal) != 0) {
+        if (dbus_call_signal_remove(dbus, signal) != DBUS_STATUS_OK) {
             fprintf(stderr, "error: dbus_signal_remove: failed to remove signal '%s'\n", signal.member);
         }
     }
@@ -78,7 +78,7 @@ static int client_setup_methods(struct dbus *dbus) {
         .data = NULL
     };
 
-    if (dbus_client_method_add(dbus, method_example) != 0) return -1;
+    if (dbus_client_method_add(dbus, method_example) != DBUS_STATUS_OK) return -1;
     return 0;
 }
 
@@ -146,26 +146,26 @@ static void handle_change_player_interface(struct dbus *dbus, struct player_info
     (void) dbus;
 
     struct dbus_value array = DBUS_INIT_ARRAY;
-    if (dbus_value_unmarshal(&array, &msg->buf) != 0) return;
-    if (dbus_value_unmarshal_skip(DBUS_TYPE_DICT_ENTRY, &msg->buf) != 0) return;
+    if (dbus_value_unmarshal(&array, &msg->buf) != DBUS_STATUS_OK) return;
+    if (dbus_value_unmarshal_skip(DBUS_TYPE_DICT_ENTRY, &msg->buf) != DBUS_STATUS_OK) return;
 
     struct dbus_value key = DBUS_INIT_STRING;
-    if (dbus_value_unmarshal(&key, &msg->buf) != 0) return;
-    if (dbus_value_unmarshal_skip(DBUS_TYPE_VARIANT, &msg->buf) != 0) return;
+    if (dbus_value_unmarshal(&key, &msg->buf) != DBUS_STATUS_OK) return;
+    if (dbus_value_unmarshal_skip(DBUS_TYPE_VARIANT, &msg->buf) != DBUS_STATUS_OK) return;
 
     if (strcmp(key.string, "Volume") == 0) {
         struct dbus_value value = DBUS_INIT_DOUBLE;
-        if (dbus_value_unmarshal(&value, &msg->buf) != 0) return;
+        if (dbus_value_unmarshal(&value, &msg->buf) != DBUS_STATUS_OK) return;
         info->volume = value._double;
 
     } else if (strcmp(key.string, "PlaybackStatus") == 0) {
         struct dbus_value value = DBUS_INIT_STRING;
-        if (dbus_value_unmarshal(&value, &msg->buf) != 0) return;
+        if (dbus_value_unmarshal(&value, &msg->buf) != DBUS_STATUS_OK) return;
         mpris_playback_status_from_string(value.string, &info->status);
 
     } else if (strcmp(key.string, "Position") == 0) {
         struct dbus_value value = DBUS_INIT_UINT64;
-        if (dbus_value_unmarshal(&value, &msg->buf) != 0) return;
+        if (dbus_value_unmarshal(&value, &msg->buf) != DBUS_STATUS_OK) return;
         info->position = value.uint64;
 
     } else if (strcmp(key.string, "Metadata") == 0) {
@@ -187,7 +187,7 @@ static void on_music_update(struct dbus_signal_data *data) {
     struct dbus_msg *signal = &data->msg;
 
     struct dbus_value interface = DBUS_INIT_STRING;
-    if (dbus_value_unmarshal(&interface, &signal->buf) != 0) return;
+    if (dbus_value_unmarshal(&interface, &signal->buf) != DBUS_STATUS_OK) return;
 
     if (strcmp(MPRIS_INTERFACE_PLAYER, interface.string) == 0) {
         handle_change_player_interface(data->dbus, info, signal);
@@ -199,10 +199,10 @@ static int create_players_signals(struct dbus *dbus, struct players_info *player
         struct player_info *info = &players->items[i];
 
         struct dbus_msg owner = {0};
-        if (dbus_call_get_name_owner(dbus, info->name, &owner) != 0) return -1;
+        if (dbus_call_get_name_owner(dbus, info->name, &owner) != DBUS_STATUS_OK) return -1;
 
         struct dbus_value unique_name = DBUS_INIT_STRING;
-        if (dbus_value_unmarshal(&unique_name, &owner.buf) != 0) return -1;
+        if (dbus_value_unmarshal(&unique_name, &owner.buf) != DBUS_STATUS_OK) return -1;
 
         struct dbus_signal signal = {
             .sender = strdup(unique_name.string),
@@ -213,7 +213,7 @@ static int create_players_signals(struct dbus *dbus, struct players_info *player
         };
 
         dbus_message_free(&owner);
-        if (dbus_call_signal_add(dbus, signal) != 0) return -1;
+        if (dbus_call_signal_add(dbus, signal) != DBUS_STATUS_OK) return -1;
     }
 
     return 0;

@@ -150,12 +150,12 @@ int mpris_metadata_parse_fields(struct dbus_buffer *buf, mpris_metadata_bitset_t
 #if defined(MPRIS_IMPLEMENTATION)
 int mpris_consume_string_array(struct dbus_string_array *arr, struct dbus_buffer *buf) {
     struct dbus_value array = DBUS_INIT_ARRAY;
-    if (dbus_value_unmarshal(&array, buf) != 0) return -1;
+    if (dbus_value_unmarshal(&array, buf) != DBUS_STATUS_OK) return -1;
 
     uint32_t end = buf->count + array.uint32;
     while (buf->count < end) {
         struct dbus_value string = DBUS_INIT_STRING;
-        if (dbus_value_unmarshal(&string, buf) != 0) return -1;
+        if (dbus_value_unmarshal(&string, buf) != DBUS_STATUS_OK) return -1;
         da_push(*arr, strdup(string.string));
     }
 
@@ -164,13 +164,13 @@ int mpris_consume_string_array(struct dbus_string_array *arr, struct dbus_buffer
 
 int mpris_consume_string_array_with_prefix(char *prefix, struct dbus_string_array *arr, struct dbus_buffer *buf) {
     struct dbus_value array = DBUS_INIT_ARRAY;
-    if (dbus_value_unmarshal(&array, buf) != 0) return -1;
+    if (dbus_value_unmarshal(&array, buf) != DBUS_STATUS_OK) return -1;
 
     size_t prefix_len = strlen(prefix);
     uint32_t end = buf->count + array.uint32;
     while (buf->count < end) {
         struct dbus_value string = DBUS_INIT_STRING;
-        if (dbus_value_unmarshal(&string, buf) != 0) return -1;
+        if (dbus_value_unmarshal(&string, buf) != DBUS_STATUS_OK) return -1;
         if (strncmp(prefix, string.string, prefix_len) == 0) {
             da_push(*arr, strdup(string.string));
         }
@@ -193,7 +193,7 @@ int mpris_player_next(struct dbus *dbus, char *player, struct dbus_msg *reply) {
     msg.fields[DBUS_FIELD_CODE_MEMBER] = DBUS_VALUE_STRING("Next");
     msg.fields[DBUS_FIELD_CODE_SENDER] = DBUS_VALUE_STRING(dbus->name);
 
-    if (dbus_send(dbus, msg, reply) != 0) return -1;
+    if (dbus_send(dbus, msg, reply) != DBUS_STATUS_OK) return -1;
     return 0;
 }
 
@@ -211,7 +211,7 @@ int mpris_player_previous(struct dbus *dbus, char *player, struct dbus_msg *repl
     msg.fields[DBUS_FIELD_CODE_MEMBER] = DBUS_VALUE_STRING("Previous");
     msg.fields[DBUS_FIELD_CODE_SENDER] = DBUS_VALUE_STRING(dbus->name);
 
-    if (dbus_send(dbus, msg, reply) != 0) return -1;
+    if (dbus_send(dbus, msg, reply) != DBUS_STATUS_OK) return -1;
     return 0;
 }
 
@@ -229,7 +229,7 @@ int mpris_player_pause(struct dbus *dbus, char *player, struct dbus_msg *reply) 
     msg.fields[DBUS_FIELD_CODE_MEMBER] = DBUS_VALUE_STRING("Pause");
     msg.fields[DBUS_FIELD_CODE_SENDER] = DBUS_VALUE_STRING(dbus->name);
 
-    if (dbus_send(dbus, msg, reply) != 0) return -1;
+    if (dbus_send(dbus, msg, reply) != DBUS_STATUS_OK) return -1;
     return 0;
 }
 
@@ -247,7 +247,7 @@ int mpris_player_playpause(struct dbus *dbus, char *player, struct dbus_msg *rep
     msg.fields[DBUS_FIELD_CODE_MEMBER] = DBUS_VALUE_STRING("PlayPause");
     msg.fields[DBUS_FIELD_CODE_SENDER] = DBUS_VALUE_STRING(dbus->name);
 
-    if (dbus_send(dbus, msg, reply) != 0) return -1;
+    if (dbus_send(dbus, msg, reply) != DBUS_STATUS_OK) return -1;
     return 0;
 }
 
@@ -265,7 +265,7 @@ int mpris_player_stop(struct dbus *dbus, char *player, struct dbus_msg *reply) {
     msg.fields[DBUS_FIELD_CODE_MEMBER] = DBUS_VALUE_STRING("Stop");
     msg.fields[DBUS_FIELD_CODE_SENDER] = DBUS_VALUE_STRING(dbus->name);
 
-    if (dbus_send(dbus, msg, reply) != 0) return -1;
+    if (dbus_send(dbus, msg, reply) != DBUS_STATUS_OK) return -1;
     return 0;
 }
 
@@ -283,7 +283,7 @@ int mpris_player_play(struct dbus *dbus, char *player, struct dbus_msg *reply) {
     msg.fields[DBUS_FIELD_CODE_MEMBER] = DBUS_VALUE_STRING("Play");
     msg.fields[DBUS_FIELD_CODE_SENDER] = DBUS_VALUE_STRING(dbus->name);
 
-    if (dbus_send(dbus, msg, reply) != 0) return -1;
+    if (dbus_send(dbus, msg, reply) != DBUS_STATUS_OK) return -1;
     return 0;
 }
 
@@ -304,7 +304,7 @@ int mpris_player_seek(struct dbus *dbus, char *player, int64_t offset, struct db
 
     da_push(msg.body, DBUS_VALUE_INT64(offset));
 
-    if (dbus_send(dbus, msg, reply) != 0) return -1;
+    if (dbus_send(dbus, msg, reply) != DBUS_STATUS_OK) return -1;
     return 0;
 }
 
@@ -326,7 +326,7 @@ int mpris_player_set_position(struct dbus *dbus, char *player, char *track_id, i
     da_push(msg.body, DBUS_VALUE_PATH(track_id));
     da_push(msg.body, DBUS_VALUE_INT64(position));
 
-    if (dbus_send(dbus, msg, reply) != 0) return -1;
+    if (dbus_send(dbus, msg, reply) != DBUS_STATUS_OK) return -1;
     return 0;
 }
 
@@ -347,7 +347,7 @@ int mpris_player_open_uri(struct dbus *dbus, char *player, char *uri, struct dbu
 
     da_push(msg.body, DBUS_VALUE_STRING(uri));
 
-    if (dbus_send(dbus, msg, reply) != 0) return -1;
+    if (dbus_send(dbus, msg, reply) != DBUS_STATUS_OK) return -1;
     return 0;
 }
 
@@ -355,7 +355,7 @@ int mpris_player_all(struct dbus *dbus, struct dbus_string_array *list) {
     struct dbus_msg names = {0};
 
     do {
-        if (dbus_call_list_names(dbus, &names) != 0) break;
+        if (dbus_call_list_names(dbus, &names) != DBUS_STATUS_OK) break;
         if (mpris_consume_string_array_with_prefix(MPRIS_PREFIX, list, &names.buf) != 0) break;
 
         dbus_message_free(&names);
@@ -371,9 +371,9 @@ int mpris_player_playing(struct dbus *dbus, char *player) {
     struct dbus_value status = DBUS_INIT_STRING;
 
     do {
-        if (dbus_call_get_property(dbus, MPRIS_PATH, player, MPRIS_INTERFACE_PLAYER, "PlaybackStatus", &property) != 0) break;
-        if (dbus_value_unmarshal_skip(DBUS_TYPE_VARIANT, &property.buf) != 0) break;
-        if (dbus_value_unmarshal(&status, &property.buf) != 0) break;
+        if (dbus_call_get_property(dbus, MPRIS_PATH, player, MPRIS_INTERFACE_PLAYER, "PlaybackStatus", &property) != DBUS_STATUS_OK) break;
+        if (dbus_value_unmarshal_skip(DBUS_TYPE_VARIANT, &property.buf) != DBUS_STATUS_OK) break;
+        if (dbus_value_unmarshal(&status, &property.buf) != DBUS_STATUS_OK) break;
         if (strcmp("Playing", status.string) != 0) break;
 
         dbus_message_free(&property);
@@ -388,133 +388,133 @@ int mpris_metadata_parse_field(struct dbus_buffer *buf, mpris_metadata_bitset_t 
     struct dbus_value key = DBUS_INIT_STRING;
     struct dbus_value value = {0};
 
-    if (dbus_value_unmarshal_skip(DBUS_TYPE_STRUCT, buf) != 0) return -1;
-    if (dbus_value_unmarshal(&key, buf) != 0) return -1;
-    if (dbus_value_unmarshal_skip(DBUS_TYPE_VARIANT, buf) != 0) return -1;
+    if (dbus_value_unmarshal_skip(DBUS_TYPE_STRUCT, buf) != DBUS_STATUS_OK) return -1;
+    if (dbus_value_unmarshal(&key, buf) != DBUS_STATUS_OK) return -1;
+    if (dbus_value_unmarshal_skip(DBUS_TYPE_VARIANT, buf) != DBUS_STATUS_OK) return -1;
 
     if (strcmp(key.string, "mpris:trackid") == 0) {
         if (fields & MPRIS_METADATA_TRACK_ID) {
             value.type = DBUS_TYPE_OBJECT_PATH;
-            if (dbus_value_unmarshal(&value, buf) != 0) return -1;
+            if (dbus_value_unmarshal(&value, buf) != DBUS_STATUS_OK) return -1;
             data->track_id = strdup(value.string);
             return 0;
         }
 
-        if (dbus_value_unmarshal_skip(DBUS_TYPE_STRING, buf) != 0) return -1;
+        if (dbus_value_unmarshal_skip(DBUS_TYPE_STRING, buf) != DBUS_STATUS_OK) return -1;
 
     } else if (strcmp(key.string, "mpris:length") == 0) {
         if (fields & MPRIS_METADATA_LENGTH) {
             value.type = DBUS_TYPE_UINT64;
-            if (dbus_value_unmarshal(&value, buf) != 0) return -1;
+            if (dbus_value_unmarshal(&value, buf) != DBUS_STATUS_OK) return -1;
             data->length = value.uint64;
             return 0;
         }
 
-        if (dbus_value_unmarshal_skip(DBUS_TYPE_UINT64, buf) != 0) return -1;
+        if (dbus_value_unmarshal_skip(DBUS_TYPE_UINT64, buf) != DBUS_STATUS_OK) return -1;
 
     } else if (strcmp(key.string, "mpris:artUrl") == 0) {
         if (fields & MPRIS_METADATA_ART_URL) {
             value.type = DBUS_TYPE_STRING;
-            if (dbus_value_unmarshal(&value, buf) != 0) return -1;
+            if (dbus_value_unmarshal(&value, buf) != DBUS_STATUS_OK) return -1;
             data->art_url = strdup(value.string);
             return 0;
         }
 
-        if (dbus_value_unmarshal_skip(DBUS_TYPE_STRING, buf) != 0) return -1;
+        if (dbus_value_unmarshal_skip(DBUS_TYPE_STRING, buf) != DBUS_STATUS_OK) return -1;
 
     } else if (strcmp(key.string, "xesam:album") == 0) {
         if (fields & MPRIS_METADATA_ALBUM) {
             value.type = DBUS_TYPE_STRING;
-            if (dbus_value_unmarshal(&value, buf) != 0) return -1;
+            if (dbus_value_unmarshal(&value, buf) != DBUS_STATUS_OK) return -1;
             data->album = strdup(value.string);
             return 0;
         }
 
-        if (dbus_value_unmarshal_skip(DBUS_TYPE_STRING, buf) != 0) return -1;
+        if (dbus_value_unmarshal_skip(DBUS_TYPE_STRING, buf) != DBUS_STATUS_OK) return -1;
 
     } else if (strcmp(key.string, "xesam:audioBPM") == 0) {
         if (fields & MPRIS_METADATA_AUDIO_BPM) {
             value.type = DBUS_TYPE_UINT32;
-            if (dbus_value_unmarshal(&value, buf) != 0) return -1;
+            if (dbus_value_unmarshal(&value, buf) != DBUS_STATUS_OK) return -1;
             data->audio_bpm = value.uint32;
             return 0;
         }
 
-        if (dbus_value_unmarshal_skip(DBUS_TYPE_UINT32, buf) != 0) return -1;
+        if (dbus_value_unmarshal_skip(DBUS_TYPE_UINT32, buf) != DBUS_STATUS_OK) return -1;
 
     } else if (strcmp(key.string, "xesam:title") == 0) {
         if (fields & MPRIS_METADATA_TITLE) {
             value.type = DBUS_TYPE_STRING;
-            if (dbus_value_unmarshal(&value, buf) != 0) return -1;
+            if (dbus_value_unmarshal(&value, buf) != DBUS_STATUS_OK) return -1;
             data->title = strdup(value.string);
             return 0;
         }
 
-        if (dbus_value_unmarshal_skip(DBUS_TYPE_STRING, buf) != 0) return -1;
+        if (dbus_value_unmarshal_skip(DBUS_TYPE_STRING, buf) != DBUS_STATUS_OK) return -1;
 
     } else if (strcmp(key.string, "xesam:url") == 0) {
         if (fields & MPRIS_METADATA_URL) {
             value.type = DBUS_TYPE_STRING;
-            if (dbus_value_unmarshal(&value, buf) != 0) return -1;
+            if (dbus_value_unmarshal(&value, buf) != DBUS_STATUS_OK) return -1;
             data->url = strdup(value.string);
             return 0;
         }
 
-        if (dbus_value_unmarshal_skip(DBUS_TYPE_STRING, buf) != 0) return -1;
+        if (dbus_value_unmarshal_skip(DBUS_TYPE_STRING, buf) != DBUS_STATUS_OK) return -1;
 
     } else if (strcmp(key.string, "xesam:trackNumber") == 0) {
         if (fields & MPRIS_METADATA_TRACK_NUMBER) {
             value.type = DBUS_TYPE_UINT32;
-            if (dbus_value_unmarshal(&value, buf) != 0) return -1;
+            if (dbus_value_unmarshal(&value, buf) != DBUS_STATUS_OK) return -1;
             data->track_number = value.uint32;
             return 0;
         }
 
-        if (dbus_value_unmarshal_skip(DBUS_TYPE_UINT32, buf) != 0) return -1;
+        if (dbus_value_unmarshal_skip(DBUS_TYPE_UINT32, buf) != DBUS_STATUS_OK) return -1;
 
     } else if (strcmp(key.string, "xesam:useCount") == 0) {
         if (fields & MPRIS_METADATA_USE_COUNT) {
             value.type = DBUS_TYPE_UINT32;
-            if (dbus_value_unmarshal(&value, buf) != 0) return -1;
+            if (dbus_value_unmarshal(&value, buf) != DBUS_STATUS_OK) return -1;
             data->use_count = value.uint32;
             return 0;
         }
 
-        if (dbus_value_unmarshal_skip(DBUS_TYPE_UINT32, buf) != 0) return -1;
+        if (dbus_value_unmarshal_skip(DBUS_TYPE_UINT32, buf) != DBUS_STATUS_OK) return -1;
 
     } else if (strcmp(key.string, "xesam:userRating") == 0) {
         if (fields & MPRIS_METADATA_USER_RATING) {
             value.type = DBUS_TYPE_UINT32;
-            if (dbus_value_unmarshal(&value, buf) != 0) return -1;
+            if (dbus_value_unmarshal(&value, buf) != DBUS_STATUS_OK) return -1;
             data->user_rating = value.uint32;
             return 0;
         }
 
-        if (dbus_value_unmarshal_skip(DBUS_TYPE_UINT32, buf) != 0) return -1;
+        if (dbus_value_unmarshal_skip(DBUS_TYPE_UINT32, buf) != DBUS_STATUS_OK) return -1;
 
     } else if (strcmp(key.string, "xesam:artist") == 0) {
         if (fields & MPRIS_METADATA_ARTIST) {
-            if (mpris_consume_string_array(&data->artist, buf) != 0) return -1;
+            if (mpris_consume_string_array(&data->artist, buf) != DBUS_STATUS_OK) return -1;
             return 0;
         }
 
-        if (dbus_value_unmarshal_skip(DBUS_TYPE_ARRAY, buf) != 0) return -1;
+        if (dbus_value_unmarshal_skip(DBUS_TYPE_ARRAY, buf) != DBUS_STATUS_OK) return -1;
 
     } else if (strcmp(key.string, "xesam:albumArtist") == 0) {
         if (fields & MPRIS_METADATA_ALBUM_ARTISTS) {
-            if (mpris_consume_string_array(&data->album_artists, buf) != 0) return -1;
+            if (mpris_consume_string_array(&data->album_artists, buf) != DBUS_STATUS_OK) return -1;
             return 0;
         }
 
-        if (dbus_value_unmarshal_skip(DBUS_TYPE_ARRAY, buf) != 0) return -1;
+        if (dbus_value_unmarshal_skip(DBUS_TYPE_ARRAY, buf) != DBUS_STATUS_OK) return -1;
 
     } else if (strcmp(key.string, "xesam:genre") == 0) {
         if (fields & MPRIS_METADATA_GENRES) {
-            if (mpris_consume_string_array(&data->genres, buf) != 0) return -1;
+            if (mpris_consume_string_array(&data->genres, buf) != DBUS_STATUS_OK) return -1;
             return 0;
         }
 
-        if (dbus_value_unmarshal_skip(DBUS_TYPE_ARRAY, buf) != 0) return -1;
+        if (dbus_value_unmarshal_skip(DBUS_TYPE_ARRAY, buf) != DBUS_STATUS_OK) return -1;
 
     }
 
@@ -523,7 +523,7 @@ int mpris_metadata_parse_field(struct dbus_buffer *buf, mpris_metadata_bitset_t 
 
 int mpris_metadata_parse_fields(struct dbus_buffer *buf, mpris_metadata_bitset_t fields, struct mpris_metadata *data) {
     struct dbus_value array = DBUS_INIT_ARRAY;
-    if (dbus_value_unmarshal(&array, buf) != 0) return -1;;
+    if (dbus_value_unmarshal(&array, buf) != DBUS_STATUS_OK) return -1;
 
     uint32_t end = buf->count + array.uint32;
     while (buf->count < end) {
@@ -537,8 +537,8 @@ int mpris_player_metadata(struct dbus *dbus, char *player, mpris_metadata_bitset
     struct dbus_msg metadata = {0};
     
     do {
-        if (dbus_call_get_property(dbus, MPRIS_PATH, player, MPRIS_INTERFACE_PLAYER, "Metadata", &metadata) != 0) break;
-        if (dbus_value_unmarshal_skip(DBUS_TYPE_VARIANT, &metadata.buf) != 0) break;
+        if (dbus_call_get_property(dbus, MPRIS_PATH, player, MPRIS_INTERFACE_PLAYER, "Metadata", &metadata) != DBUS_STATUS_OK) break;
+        if (dbus_value_unmarshal_skip(DBUS_TYPE_VARIANT, &metadata.buf) != DBUS_STATUS_OK) break;
         if (mpris_metadata_parse_fields(&metadata.buf, fields, data) != 0) break;
 
         dbus_message_free(&metadata);
@@ -570,9 +570,9 @@ int mpris_player_playback_status(struct dbus *dbus, char *player, enum mpris_pla
     struct dbus_value value = DBUS_INIT_STRING;
 
     do {
-        if (dbus_call_get_property(dbus, MPRIS_PATH, player, MPRIS_INTERFACE_PLAYER, "PlaybackStatus", &property) != 0) break;
-        if (dbus_value_unmarshal_skip(DBUS_TYPE_VARIANT, &property.buf) != 0) break;
-        if (dbus_value_unmarshal(&value, &property.buf) != 0) break;
+        if (dbus_call_get_property(dbus, MPRIS_PATH, player, MPRIS_INTERFACE_PLAYER, "PlaybackStatus", &property) != DBUS_STATUS_OK) break;
+        if (dbus_value_unmarshal_skip(DBUS_TYPE_VARIANT, &property.buf) != DBUS_STATUS_OK) break;
+        if (dbus_value_unmarshal(&value, &property.buf) != DBUS_STATUS_OK) break;
 
         mpris_playback_status_from_string(value.string, status);
         dbus_message_free(&property);
@@ -588,9 +588,9 @@ int mpris_player_loop_status(struct dbus *dbus, char *player, enum mpris_loop_st
     struct dbus_value value = DBUS_INIT_STRING;
 
     do {
-        if (dbus_call_get_property(dbus, MPRIS_PATH, player, MPRIS_INTERFACE_PLAYER, "LoopStatus", &property) != 0) break;
-        if (dbus_value_unmarshal_skip(DBUS_TYPE_VARIANT, &property.buf) != 0) break;
-        if (dbus_value_unmarshal(&value, &property.buf) != 0) break;
+        if (dbus_call_get_property(dbus, MPRIS_PATH, player, MPRIS_INTERFACE_PLAYER, "LoopStatus", &property) != DBUS_STATUS_OK) break;
+        if (dbus_value_unmarshal_skip(DBUS_TYPE_VARIANT, &property.buf) != DBUS_STATUS_OK) break;
+        if (dbus_value_unmarshal(&value, &property.buf) != DBUS_STATUS_OK) break;
 
         mpris_loop_status_from_string(value.string, status);
         dbus_message_free(&property);
@@ -606,9 +606,9 @@ int mpris_player_position(struct dbus *dbus, char *player, uint64_t *position) {
     struct dbus_value value = DBUS_INIT_INT64;
 
     do {
-        if (dbus_call_get_property(dbus, MPRIS_PATH, player, MPRIS_INTERFACE_PLAYER, "Position", &property) != 0) break;
-        if (dbus_value_unmarshal_skip(DBUS_TYPE_VARIANT, &property.buf) != 0) break;
-        if (dbus_value_unmarshal(&value, &property.buf) != 0) break;
+        if (dbus_call_get_property(dbus, MPRIS_PATH, player, MPRIS_INTERFACE_PLAYER, "Position", &property) != DBUS_STATUS_OK) break;
+        if (dbus_value_unmarshal_skip(DBUS_TYPE_VARIANT, &property.buf) != DBUS_STATUS_OK) break;
+        if (dbus_value_unmarshal(&value, &property.buf) != DBUS_STATUS_OK) break;
         *position = value.int64;
 
         dbus_message_free(&property);
@@ -624,9 +624,9 @@ int mpris_player_volume(struct dbus *dbus, char *player, double *volume) {
     struct dbus_value value = DBUS_INIT_DOUBLE;
 
     do {
-        if (dbus_call_get_property(dbus, MPRIS_PATH, player, MPRIS_INTERFACE_PLAYER, "Volume", &property) != 0) break;
-        if (dbus_value_unmarshal_skip(DBUS_TYPE_VARIANT, &property.buf) != 0) break;
-        if (dbus_value_unmarshal(&value, &property.buf) != 0) break;
+        if (dbus_call_get_property(dbus, MPRIS_PATH, player, MPRIS_INTERFACE_PLAYER, "Volume", &property) != DBUS_STATUS_OK) break;
+        if (dbus_value_unmarshal_skip(DBUS_TYPE_VARIANT, &property.buf) != DBUS_STATUS_OK) break;
+        if (dbus_value_unmarshal(&value, &property.buf) != DBUS_STATUS_OK) break;
         *volume = value._double;
 
         dbus_message_free(&property);
@@ -642,9 +642,9 @@ int mpris_player_rate(struct dbus *dbus, char *player, double *rate) {
     struct dbus_value value = DBUS_INIT_DOUBLE;
 
     do {
-        if (dbus_call_get_property(dbus, MPRIS_PATH, player, MPRIS_INTERFACE_PLAYER, "Rate", &property) != 0) break;
-        if (dbus_value_unmarshal_skip(DBUS_TYPE_VARIANT, &property.buf) != 0) break;
-        if (dbus_value_unmarshal(&value, &property.buf) != 0) break;
+        if (dbus_call_get_property(dbus, MPRIS_PATH, player, MPRIS_INTERFACE_PLAYER, "Rate", &property) != DBUS_STATUS_OK) break;
+        if (dbus_value_unmarshal_skip(DBUS_TYPE_VARIANT, &property.buf) != DBUS_STATUS_OK) break;
+        if (dbus_value_unmarshal(&value, &property.buf) != DBUS_STATUS_OK) break;
         *rate = value._double;
 
         dbus_message_free(&property);
@@ -660,9 +660,9 @@ int mpris_player_shuffle(struct dbus *dbus, char *player, bool *shuffle) {
     struct dbus_value value = DBUS_INIT_BOOLEAN;
 
     do {
-        if (dbus_call_get_property(dbus, MPRIS_PATH, player, MPRIS_INTERFACE_PLAYER, "Shuffle", &property) != 0) break;
-        if (dbus_value_unmarshal_skip(DBUS_TYPE_VARIANT, &property.buf) != 0) break;
-        if (dbus_value_unmarshal(&value, &property.buf) != 0) break;
+        if (dbus_call_get_property(dbus, MPRIS_PATH, player, MPRIS_INTERFACE_PLAYER, "Shuffle", &property) != DBUS_STATUS_OK) break;
+        if (dbus_value_unmarshal_skip(DBUS_TYPE_VARIANT, &property.buf) != DBUS_STATUS_OK) break;
+        if (dbus_value_unmarshal(&value, &property.buf) != DBUS_STATUS_OK) break;
         *shuffle = (bool) value.uint32;
 
         dbus_message_free(&property);
@@ -678,9 +678,9 @@ int mpris_player_minimum_rate(struct dbus *dbus, char *player, double *min) {
     struct dbus_value value = DBUS_INIT_DOUBLE;
 
     do {
-        if (dbus_call_get_property(dbus, MPRIS_PATH, player, MPRIS_INTERFACE_PLAYER, "MinimumRate", &property) != 0) break;
-        if (dbus_value_unmarshal_skip(DBUS_TYPE_VARIANT, &property.buf) != 0) break;
-        if (dbus_value_unmarshal(&value, &property.buf) != 0) break;
+        if (dbus_call_get_property(dbus, MPRIS_PATH, player, MPRIS_INTERFACE_PLAYER, "MinimumRate", &property) != DBUS_STATUS_OK) break;
+        if (dbus_value_unmarshal_skip(DBUS_TYPE_VARIANT, &property.buf) != DBUS_STATUS_OK) break;
+        if (dbus_value_unmarshal(&value, &property.buf) != DBUS_STATUS_OK) break;
         *min = value._double;
 
         dbus_message_free(&property);
@@ -696,9 +696,9 @@ int mpris_player_maximum_rate(struct dbus *dbus, char *player, double *max) {
     struct dbus_value value = DBUS_INIT_DOUBLE;
 
     do {
-        if (dbus_call_get_property(dbus, MPRIS_PATH, player, MPRIS_INTERFACE_PLAYER, "MaximumRate", &property) != 0) break;
-        if (dbus_value_unmarshal_skip(DBUS_TYPE_VARIANT, &property.buf) != 0) break;
-        if (dbus_value_unmarshal(&value, &property.buf) != 0) break;
+        if (dbus_call_get_property(dbus, MPRIS_PATH, player, MPRIS_INTERFACE_PLAYER, "MaximumRate", &property) != DBUS_STATUS_OK) break;
+        if (dbus_value_unmarshal_skip(DBUS_TYPE_VARIANT, &property.buf) != DBUS_STATUS_OK) break;
+        if (dbus_value_unmarshal(&value, &property.buf) != DBUS_STATUS_OK) break;
         *max = value._double;
 
         dbus_message_free(&property);
@@ -715,9 +715,9 @@ int mpris_player_can(struct dbus *dbus, char *player, enum mpris_permission perm
     struct dbus_value value = DBUS_INIT_BOOLEAN;
 
     do {
-        if (dbus_call_get_property(dbus, MPRIS_PATH, player, MPRIS_INTERFACE_PLAYER, prop, &property) != 0) break;
-        if (dbus_value_unmarshal_skip(DBUS_TYPE_VARIANT, &property.buf) != 0) break;
-        if (dbus_value_unmarshal(&value, &property.buf) != 0) break;
+        if (dbus_call_get_property(dbus, MPRIS_PATH, player, MPRIS_INTERFACE_PLAYER, prop, &property) != DBUS_STATUS_OK) break;
+        if (dbus_value_unmarshal_skip(DBUS_TYPE_VARIANT, &property.buf) != DBUS_STATUS_OK) break;
+        if (dbus_value_unmarshal(&value, &property.buf) != DBUS_STATUS_OK) break;
         *can = (bool) value.uint32;
 
         dbus_message_free(&property);
@@ -743,7 +743,7 @@ int mpris_player_set_loop_status(struct dbus *dbus, char *player, enum mpris_loo
     struct dbus_msg reply = {0};
 
     do {
-        if (dbus_call_set_property(dbus, MPRIS_PATH, player, MPRIS_INTERFACE_PLAYER, "LoopStatus", body, &reply) != 0) break;
+        if (dbus_call_set_property(dbus, MPRIS_PATH, player, MPRIS_INTERFACE_PLAYER, "LoopStatus", body, &reply) != DBUS_STATUS_OK) break;
         if (reply.type == DBUS_MSG_TYPE_ERROR) {
             struct dbus_value error = reply.fields[DBUS_FIELD_CODE_ERROR_NAME];
             if (error.type != DBUS_TYPE_INVALID) printf("error: mpris_player_set_loop_status: %s\n", error.string);
@@ -771,7 +771,7 @@ int mpris_player_set_volume(struct dbus *dbus, char *player, double volume) {
     struct dbus_msg reply = {0};
 
     do {
-        if (dbus_call_set_property(dbus, MPRIS_PATH, player, MPRIS_INTERFACE_PLAYER, "Volume", body, &reply) != 0) break;
+        if (dbus_call_set_property(dbus, MPRIS_PATH, player, MPRIS_INTERFACE_PLAYER, "Volume", body, &reply) != DBUS_STATUS_OK) break;
         if (reply.type == DBUS_MSG_TYPE_ERROR) {
             struct dbus_value error = reply.fields[DBUS_FIELD_CODE_ERROR_NAME];
             if (error.type != DBUS_TYPE_INVALID) printf("error: mpris_player_set_volume: %s\n", error.string);
@@ -799,7 +799,7 @@ int mpris_player_set_rate(struct dbus *dbus, char *player, double rate) {
     struct dbus_msg reply = {0};
 
     do {
-        if (dbus_call_set_property(dbus, MPRIS_PATH, player, MPRIS_INTERFACE_PLAYER, "Rate", body, &reply) != 0) break;
+        if (dbus_call_set_property(dbus, MPRIS_PATH, player, MPRIS_INTERFACE_PLAYER, "Rate", body, &reply) != DBUS_STATUS_OK) break;
         if (reply.type == DBUS_MSG_TYPE_ERROR) {
             struct dbus_value error = reply.fields[DBUS_FIELD_CODE_ERROR_NAME];
             if (error.type != DBUS_TYPE_INVALID) printf("error: mpris_player_set_rate: %s\n", error.string);
@@ -827,7 +827,7 @@ int mpris_player_set_shuffle(struct dbus *dbus, char *player, bool shuffle) {
     struct dbus_msg reply = {0};
 
     do {
-        if (dbus_call_set_property(dbus, MPRIS_PATH, player, MPRIS_INTERFACE_PLAYER, "Shuffle", body, &reply) != 0) break;
+        if (dbus_call_set_property(dbus, MPRIS_PATH, player, MPRIS_INTERFACE_PLAYER, "Shuffle", body, &reply) != DBUS_STATUS_OK) break;
         if (reply.type == DBUS_MSG_TYPE_ERROR) {
             struct dbus_value error = reply.fields[DBUS_FIELD_CODE_ERROR_NAME];
             if (error.type != DBUS_TYPE_INVALID) printf("error: mpris_player_set_shuffle: %s\n", error.string);

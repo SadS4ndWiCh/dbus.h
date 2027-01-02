@@ -47,7 +47,7 @@ int main(void) {
     pthread_t worker = {0};
 
     do {
-        if (dbus_init(&dbus, "/run/user/1000/bus") != 0) break;
+        if (dbus_init(&dbus, "/run/user/1000/bus") != DBUS_STATUS_OK) break;
         if (pthread_create(&worker, NULL, dbus_worker, &dbus) != 0) break;
         if (dbus_call_hello(&dbus) != 0) break;
 
@@ -92,7 +92,7 @@ msg.fields[DBUS_FIELD_CODE_DESTINATION] = DBUS_VALUE_STRING("org.freedesktop.DBu
 msg.fields[DBUS_FIELD_CODE_MEMBER] = DBUS_VALUE_STRING("ListNames");
 msg.fields[DBUS_FIELD_CODE_SENDER] = DBUS_VALUE_STRING(dbus.name);
 
-if (dbus_send(&dbus, msg, NULL) != 0) {
+if (dbus_send(&dbus, msg, NULL) != DBUS_STATUS_OK) {
     // handle error...
 }
 ```
@@ -118,7 +118,7 @@ constant before include header with desired timeout in nano seconds.
 // message definition...
 
 struct dbus_msg reply = {0};
-if (dbus_send(&dbus, msg, &reply) != 0) return;
+if (dbus_send(&dbus, msg, &reply) != DBUS_STATUS_OK) return;
 
 // handle reply...
 ```
@@ -136,7 +136,7 @@ struct dbus_signal signal = {
     .data = user_data
 };
 
-if (dbus_call_signal_add(dbus, signal) != 0) {
+if (dbus_call_signal_add(dbus, signal) != DBUS_STATUS_OK) {
     // handle error...
 }
 ```
@@ -162,7 +162,7 @@ struct dbus_method method = {
     .data = user_data
 };
 
-if (dbus_client_method_add(dbus, method) != 0) {
+if (dbus_client_method_add(dbus, method) != DBUS_STATUS_OK) {
     // handle error...
 }
 ```
