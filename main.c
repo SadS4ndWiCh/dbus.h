@@ -1,11 +1,15 @@
 #include <stdio.h>
 #include <signal.h>
 
+#define DBUS_STATIC
 #define DBUS_IMPLEMENTATION
 #include "dbus.h"
+#undef DBUS_IMPLEMENTATION
 
 #define MPRIS_IMPLEMENTATION
 #include "mpris.h"
+
+#include "logger/file.h"
 
 static volatile sig_atomic_t g_running = true;
 
@@ -242,6 +246,7 @@ static void render(struct players_info *players) {
 }
 
 static void loop(struct dbus *dbus, struct players_info *players) {
+    dbus_log(DBUS_LOG_INFO, "Loop started\n");
     while (g_running) {
         dbus_handle_ready_signals(dbus);
         dbus_handle_ready_methods(dbus);
@@ -259,6 +264,8 @@ int main(void) {
     struct dbus dbus = {0};
     pthread_t worker = {0};
     struct players_info players = {0};
+
+    dbus_set_log_handler(logger_file_handler);
 
     do {
         if (dbus_setup(&dbus, &worker) != 0) break;

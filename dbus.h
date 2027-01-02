@@ -34,7 +34,7 @@
 
 // Core Types
 
-const uint8_t DBUS_PROTOCOL_VERSION = 1;
+#define DBUS_PROTOCOL_VERSION 1;
 
 enum dbus_endian {
     DBUS_ENDIAN_LITTLE = 'l',
@@ -316,6 +316,18 @@ DBUSDEF enum dbus_status dbus_client_method_remove(struct dbus *dbus, struct dbu
 
 DBUSDEF enum dbus_status dbus_client_reply_error(struct dbus *dbus, uint32_t serial, char *destination, char *error_name, char *error_description);
 
+enum dbus_log_level {
+    DBUS_LOG_INFO,
+    DBUS_LOG_WARNING,
+    DBUS_LOG_ERROR,
+    DBUS_LOG_NONE
+};
+
+typedef void (dbus_log_handler)(enum dbus_log_level level, char *fmt, va_list args);
+DBUSDEF void dbus_set_log_handler(dbus_log_handler *handler);
+DBUSDEF dbus_log_handler *dbus_get_log_handler(void);
+DBUSDEF void dbus_log(enum dbus_log_level level, char *fmt, ...);
+
 #define DBUS_VALUE_BOOLEAN(value) ((struct dbus_value) { .type = DBUS_TYPE_BOOLEAN, .uint32 = (value) })
 #define DBUS_VALUE_BYTE(value) ((struct dbus_value) { .type = DBUS_TYPE_BYTE, .uint8 = (value) })
 #define DBUS_VALUE_INT16(value) ((struct dbus_value) { .type = DBUS_TYPE_INT16, .uint16 = (value) })
@@ -351,6 +363,7 @@ DBUSDEF enum dbus_status dbus_client_reply_error(struct dbus *dbus, uint32_t ser
 
 #include <errno.h>
 #include <stdio.h>
+#include <stdarg.h>
 #include <stdlib.h>
 #include <unistd.h>
 #include <sys/un.h>
@@ -1438,4 +1451,21 @@ DBUSDEF enum dbus_status dbus_client_reply_error(struct dbus *dbus, uint32_t ser
     return DBUS_STATUS_OK;
 }
 
+static dbus_log_handler *dbus__log_handler = NULL;
+DBUSDEF void dbus_set_log_handler(dbus_log_handler *handler) {
+    dbus__log_handler = handler;
+}
+
+DBUSDEF dbus_log_handler *dbus_get_log_handler(void) {
+    return dbus__log_handler;
+}
+
+DBUSDEF void dbus_log(enum dbus_log_level level, char *fmt, ...) {
+    if (dbus__log_handler == NULL) return;
+
+    va_list args;
+    va_start(args, fmt);
+    dbus__log_handler(level, fmt, args);
+    va_end(args);
+}
 #endif // DBUS_IMPLEMENTATION
