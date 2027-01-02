@@ -3,6 +3,14 @@
 
 #include "dbus.h"
 
+#ifndef MPRISDEF
+#ifdef MPRIS_STATIC
+#define MPRISDEF static
+#else
+#define MPRISDEF extern
+#endif
+#endif
+
 enum mpris_metadata_field {
     MPRIS_METADATA_TRACK_ID      = 0x1 << 0,
     MPRIS_METADATA_TITLE         = 0x1 << 1,
@@ -74,6 +82,48 @@ enum mpris_method {
     MPRIS_METHOD_TOTAL
 };
 
+MPRISDEF int mpris_player_all(struct dbus *dbus, struct dbus_string_array *list);
+
+// MPRIS Methods
+MPRISDEF int mpris_player_next(struct dbus *dbus, char *player, struct dbus_msg *reply);
+MPRISDEF int mpris_player_previous(struct dbus *dbus, char *player, struct dbus_msg *reply);
+MPRISDEF int mpris_player_pause(struct dbus *dbus, char *player, struct dbus_msg *reply);
+MPRISDEF int mpris_player_playpause(struct dbus *dbus, char *player, struct dbus_msg *reply);
+MPRISDEF int mpris_player_stop(struct dbus *dbus, char *player, struct dbus_msg *reply);
+MPRISDEF int mpris_player_play(struct dbus *dbus, char *player, struct dbus_msg *reply);
+MPRISDEF int mpris_player_seek(struct dbus *dbus, char *player, int64_t offset, struct dbus_msg *reply);
+MPRISDEF int mpris_player_set_position(struct dbus *dbus, char *player, char *track_id, int64_t position, struct dbus_msg *reply);
+MPRISDEF int mpris_player_open_uri(struct dbus *dbus, char *player, char *uri, struct dbus_msg *reply);
+
+// MPRIS Properties Getters
+MPRISDEF int mpris_player_playing(struct dbus *dbus, char *player);
+MPRISDEF int mpris_player_metadata(struct dbus *dbus, char *player, mpris_metadata_bitset_t fields, struct mpris_metadata *data);
+MPRISDEF int mpris_player_playback_status(struct dbus *dbus, char *player, enum mpris_playback_status *status);
+MPRISDEF int mpris_player_loop_status(struct dbus *dbus, char *player, enum mpris_loop_status *status);
+MPRISDEF int mpris_player_position(struct dbus *dbus, char *player, uint64_t *position);
+MPRISDEF int mpris_player_volume(struct dbus *dbus, char *player, double *volume);
+MPRISDEF int mpris_player_rate(struct dbus *dbus, char *player, double *rate);
+MPRISDEF int mpris_player_shuffle(struct dbus *dbus, char *player, bool *shuffle);
+MPRISDEF int mpris_player_minimum_rate(struct dbus *dbus, char *player, double *min);
+MPRISDEF int mpris_player_maximum_rate(struct dbus *dbus, char *player, double *max);
+MPRISDEF int mpris_player_can(struct dbus *dbus, char *player, enum mpris_permission permission, bool *can);
+
+// MPRIS Properties Setters
+MPRISDEF int mpris_player_set_loop_status(struct dbus *dbus, char *player, enum mpris_loop_status status);
+MPRISDEF int mpris_player_set_volume(struct dbus *dbus, char *player, double volume);
+MPRISDEF int mpris_player_set_rate(struct dbus *dbus, char *player, double rate);
+MPRISDEF int mpris_player_set_shuffle(struct dbus *dbus, char *player, bool shuffle);
+
+// MPRIS Helpers
+MPRISDEF int mpris_consume_string_array(struct dbus_string_array *arr, struct dbus_buffer *buf);
+MPRISDEF int mpris_consume_string_array_with_prefix(char *prefix, struct dbus_string_array *arr, struct dbus_buffer *buf);
+MPRISDEF int mpris_metadata_parse_field(struct dbus_buffer *buf, mpris_metadata_bitset_t fields, struct mpris_metadata *data);
+MPRISDEF int mpris_metadata_parse_fields(struct dbus_buffer *buf, mpris_metadata_bitset_t fields, struct mpris_metadata *data);
+MPRISDEF int mpris_playback_status_from_string(char *string, enum mpris_playback_status *status);
+MPRISDEF int mpris_loop_status_from_string(char *string, enum mpris_loop_status *status);
+#endif // __MPRIS_H
+
+#ifdef MPRIS_IMPLEMENTATION
 char *mpris_permission_label[] = {
     [MPRIS_PERMISSION_NEXT]    = "CanGoNext",
     [MPRIS_PERMISSION_PREV]    = "CanGoPrev",
@@ -108,47 +158,7 @@ char *MPRIS_INTERFACE_PLAYER = "org.mpris.MediaPlayer2.Player";
 char *MPRIS_INTERFACE_TRACKLIST = "org.mpris.MediaPlayer2.TrackList";
 char *MPRIS_INTERFACE_PLAYLISTS = "org.mpris.MediaPlayer2.Playlists";
 
-int mpris_playback_status_from_string(char *string, enum mpris_playback_status *status);
-int mpris_loop_status_from_string(char *string, enum mpris_loop_status *status);
-
-int mpris_player_next(struct dbus *dbus, char *player, struct dbus_msg *reply);
-int mpris_player_previous(struct dbus *dbus, char *player, struct dbus_msg *reply);
-int mpris_player_pause(struct dbus *dbus, char *player, struct dbus_msg *reply);
-int mpris_player_playpause(struct dbus *dbus, char *player, struct dbus_msg *reply);
-int mpris_player_stop(struct dbus *dbus, char *player, struct dbus_msg *reply);
-int mpris_player_play(struct dbus *dbus, char *player, struct dbus_msg *reply);
-int mpris_player_seek(struct dbus *dbus, char *player, int64_t offset, struct dbus_msg *reply);
-int mpris_player_set_position(struct dbus *dbus, char *player, char *track_id, int64_t position, struct dbus_msg *reply);
-int mpris_player_open_uri(struct dbus *dbus, char *player, char *uri, struct dbus_msg *reply);
-
-int mpris_player_all(struct dbus *dbus, struct dbus_string_array *list);
-int mpris_player_playing(struct dbus *dbus, char *player);
-int mpris_player_metadata(struct dbus *dbus, char *player, mpris_metadata_bitset_t fields, struct mpris_metadata *data);
-int mpris_player_playback_status(struct dbus *dbus, char *player, enum mpris_playback_status *status);
-int mpris_player_loop_status(struct dbus *dbus, char *player, enum mpris_loop_status *status);
-int mpris_player_position(struct dbus *dbus, char *player, uint64_t *position);
-int mpris_player_volume(struct dbus *dbus, char *player, double *volume);
-int mpris_player_rate(struct dbus *dbus, char *player, double *rate);
-int mpris_player_shuffle(struct dbus *dbus, char *player, bool *shuffle);
-int mpris_player_minimum_rate(struct dbus *dbus, char *player, double *min);
-int mpris_player_maximum_rate(struct dbus *dbus, char *player, double *max);
-
-int mpris_player_set_loop_status(struct dbus *dbus, char *player, enum mpris_loop_status status);
-int mpris_player_set_volume(struct dbus *dbus, char *player, double volume);
-int mpris_player_set_rate(struct dbus *dbus, char *player, double rate);
-int mpris_player_set_shuffle(struct dbus *dbus, char *player, bool shuffle);
-
-int mpris_player_can(struct dbus *dbus, char *player, enum mpris_permission permission, bool *can);
-
-// Helpers
-
-int mpris_consume_string_array(struct dbus_string_array *arr, struct dbus_buffer *buf);
-int mpris_consume_string_array_with_prefix(char *prefix, struct dbus_string_array *arr, struct dbus_buffer *buf);
-int mpris_metadata_parse_field(struct dbus_buffer *buf, mpris_metadata_bitset_t fields, struct mpris_metadata *data);
-int mpris_metadata_parse_fields(struct dbus_buffer *buf, mpris_metadata_bitset_t fields, struct mpris_metadata *data);
-
-#if defined(MPRIS_IMPLEMENTATION)
-int mpris_consume_string_array(struct dbus_string_array *arr, struct dbus_buffer *buf) {
+MPRISDEF int mpris_consume_string_array(struct dbus_string_array *arr, struct dbus_buffer *buf) {
     struct dbus_value array = DBUS_INIT_ARRAY;
     if (dbus_value_unmarshal(&array, buf) != DBUS_STATUS_OK) return -1;
 
@@ -162,7 +172,7 @@ int mpris_consume_string_array(struct dbus_string_array *arr, struct dbus_buffer
     return 0;
 }
 
-int mpris_consume_string_array_with_prefix(char *prefix, struct dbus_string_array *arr, struct dbus_buffer *buf) {
+MPRISDEF int mpris_consume_string_array_with_prefix(char *prefix, struct dbus_string_array *arr, struct dbus_buffer *buf) {
     struct dbus_value array = DBUS_INIT_ARRAY;
     if (dbus_value_unmarshal(&array, buf) != DBUS_STATUS_OK) return -1;
 
@@ -179,7 +189,7 @@ int mpris_consume_string_array_with_prefix(char *prefix, struct dbus_string_arra
     return 0;
 }
 
-int mpris_player_next(struct dbus *dbus, char *player, struct dbus_msg *reply) {
+MPRISDEF int mpris_player_next(struct dbus *dbus, char *player, struct dbus_msg *reply) {
     struct dbus_msg msg = {0};
     msg.endian = DBUS_ENDIAN_LITTLE;
     msg.type = DBUS_MSG_TYPE_METHOD_CALL;
@@ -197,7 +207,7 @@ int mpris_player_next(struct dbus *dbus, char *player, struct dbus_msg *reply) {
     return 0;
 }
 
-int mpris_player_previous(struct dbus *dbus, char *player, struct dbus_msg *reply) {
+MPRISDEF int mpris_player_previous(struct dbus *dbus, char *player, struct dbus_msg *reply) {
     struct dbus_msg msg = {0};
     msg.endian = DBUS_ENDIAN_LITTLE;
     msg.type = DBUS_MSG_TYPE_METHOD_CALL;
@@ -215,7 +225,7 @@ int mpris_player_previous(struct dbus *dbus, char *player, struct dbus_msg *repl
     return 0;
 }
 
-int mpris_player_pause(struct dbus *dbus, char *player, struct dbus_msg *reply) {
+MPRISDEF int mpris_player_pause(struct dbus *dbus, char *player, struct dbus_msg *reply) {
     struct dbus_msg msg = {0};
     msg.endian = DBUS_ENDIAN_LITTLE;
     msg.type = DBUS_MSG_TYPE_METHOD_CALL;
@@ -233,7 +243,7 @@ int mpris_player_pause(struct dbus *dbus, char *player, struct dbus_msg *reply) 
     return 0;
 }
 
-int mpris_player_playpause(struct dbus *dbus, char *player, struct dbus_msg *reply) {
+MPRISDEF int mpris_player_playpause(struct dbus *dbus, char *player, struct dbus_msg *reply) {
     struct dbus_msg msg = {0};
     msg.endian = DBUS_ENDIAN_LITTLE;
     msg.type = DBUS_MSG_TYPE_METHOD_CALL;
@@ -251,7 +261,7 @@ int mpris_player_playpause(struct dbus *dbus, char *player, struct dbus_msg *rep
     return 0;
 }
 
-int mpris_player_stop(struct dbus *dbus, char *player, struct dbus_msg *reply) {
+MPRISDEF int mpris_player_stop(struct dbus *dbus, char *player, struct dbus_msg *reply) {
     struct dbus_msg msg = {0};
     msg.endian = DBUS_ENDIAN_LITTLE;
     msg.type = DBUS_MSG_TYPE_METHOD_CALL;
@@ -269,7 +279,7 @@ int mpris_player_stop(struct dbus *dbus, char *player, struct dbus_msg *reply) {
     return 0;
 }
 
-int mpris_player_play(struct dbus *dbus, char *player, struct dbus_msg *reply) {
+MPRISDEF int mpris_player_play(struct dbus *dbus, char *player, struct dbus_msg *reply) {
     struct dbus_msg msg = {0};
     msg.endian = DBUS_ENDIAN_LITTLE;
     msg.type = DBUS_MSG_TYPE_METHOD_CALL;
@@ -287,7 +297,7 @@ int mpris_player_play(struct dbus *dbus, char *player, struct dbus_msg *reply) {
     return 0;
 }
 
-int mpris_player_seek(struct dbus *dbus, char *player, int64_t offset, struct dbus_msg *reply) {
+MPRISDEF int mpris_player_seek(struct dbus *dbus, char *player, int64_t offset, struct dbus_msg *reply) {
     struct dbus_msg msg = {0};
     msg.endian = DBUS_ENDIAN_LITTLE;
     msg.type = DBUS_MSG_TYPE_METHOD_CALL;
@@ -308,7 +318,7 @@ int mpris_player_seek(struct dbus *dbus, char *player, int64_t offset, struct db
     return 0;
 }
 
-int mpris_player_set_position(struct dbus *dbus, char *player, char *track_id, int64_t position, struct dbus_msg *reply) {
+MPRISDEF int mpris_player_set_position(struct dbus *dbus, char *player, char *track_id, int64_t position, struct dbus_msg *reply) {
     struct dbus_msg msg = {0};
     msg.endian = DBUS_ENDIAN_LITTLE;
     msg.type = DBUS_MSG_TYPE_METHOD_CALL;
@@ -330,7 +340,7 @@ int mpris_player_set_position(struct dbus *dbus, char *player, char *track_id, i
     return 0;
 }
 
-int mpris_player_open_uri(struct dbus *dbus, char *player, char *uri, struct dbus_msg *reply) {
+MPRISDEF int mpris_player_open_uri(struct dbus *dbus, char *player, char *uri, struct dbus_msg *reply) {
     struct dbus_msg msg = {0};
     msg.endian = DBUS_ENDIAN_LITTLE;
     msg.type = DBUS_MSG_TYPE_METHOD_CALL;
@@ -351,7 +361,7 @@ int mpris_player_open_uri(struct dbus *dbus, char *player, char *uri, struct dbu
     return 0;
 }
 
-int mpris_player_all(struct dbus *dbus, struct dbus_string_array *list) {
+MPRISDEF int mpris_player_all(struct dbus *dbus, struct dbus_string_array *list) {
     struct dbus_msg names = {0};
 
     do {
@@ -366,7 +376,7 @@ int mpris_player_all(struct dbus *dbus, struct dbus_string_array *list) {
     return -1;
 }
 
-int mpris_player_playing(struct dbus *dbus, char *player) {
+MPRISDEF int mpris_player_playing(struct dbus *dbus, char *player) {
     struct dbus_msg property = {0};
     struct dbus_value status = DBUS_INIT_STRING;
 
@@ -384,7 +394,7 @@ int mpris_player_playing(struct dbus *dbus, char *player) {
     return -1;
 }
 
-int mpris_metadata_parse_field(struct dbus_buffer *buf, mpris_metadata_bitset_t fields, struct mpris_metadata *data) {
+MPRISDEF int mpris_metadata_parse_field(struct dbus_buffer *buf, mpris_metadata_bitset_t fields, struct mpris_metadata *data) {
     struct dbus_value key = DBUS_INIT_STRING;
     struct dbus_value value = {0};
 
@@ -521,7 +531,7 @@ int mpris_metadata_parse_field(struct dbus_buffer *buf, mpris_metadata_bitset_t 
     return 0;
 }
 
-int mpris_metadata_parse_fields(struct dbus_buffer *buf, mpris_metadata_bitset_t fields, struct mpris_metadata *data) {
+MPRISDEF int mpris_metadata_parse_fields(struct dbus_buffer *buf, mpris_metadata_bitset_t fields, struct mpris_metadata *data) {
     struct dbus_value array = DBUS_INIT_ARRAY;
     if (dbus_value_unmarshal(&array, buf) != DBUS_STATUS_OK) return -1;
 
@@ -533,7 +543,7 @@ int mpris_metadata_parse_fields(struct dbus_buffer *buf, mpris_metadata_bitset_t
     return 0;
 }
 
-int mpris_player_metadata(struct dbus *dbus, char *player, mpris_metadata_bitset_t fields, struct mpris_metadata *data) {
+MPRISDEF int mpris_player_metadata(struct dbus *dbus, char *player, mpris_metadata_bitset_t fields, struct mpris_metadata *data) {
     struct dbus_msg metadata = {0};
     
     do {
@@ -549,7 +559,7 @@ int mpris_player_metadata(struct dbus *dbus, char *player, mpris_metadata_bitset
     return -1;
 }
 
-int mpris_playback_status_from_string(char *string, enum mpris_playback_status *status) {
+MPRISDEF int mpris_playback_status_from_string(char *string, enum mpris_playback_status *status) {
     if (strcmp("Playing", string) == 0) *status = MPRIS_PLAYBACK_STATUS_PLAYING;
     else if (strcmp("Paused", string) == 0) *status = MPRIS_PLAYBACK_STATUS_PAUSED;
     else if (strcmp("Stopped", string) == 0) *status = MPRIS_PLAYBACK_STATUS_STOPPED;
@@ -557,7 +567,7 @@ int mpris_playback_status_from_string(char *string, enum mpris_playback_status *
     return 0;
 }
 
-int mpris_loop_status_from_string(char *string, enum mpris_loop_status *status) {
+MPRISDEF int mpris_loop_status_from_string(char *string, enum mpris_loop_status *status) {
     if (strcmp("None", string) == 0) *status = MPRIS_LOOP_STATUS_NONE;
     else if (strcmp("Track", string) == 0) *status = MPRIS_LOOP_STATUS_TRACK;
     else if (strcmp("Playlist", string) == 0) *status = MPRIS_LOOP_STATUS_PLAYLIST;
@@ -565,7 +575,7 @@ int mpris_loop_status_from_string(char *string, enum mpris_loop_status *status) 
     return 0;
 }
 
-int mpris_player_playback_status(struct dbus *dbus, char *player, enum mpris_playback_status *status) {
+MPRISDEF int mpris_player_playback_status(struct dbus *dbus, char *player, enum mpris_playback_status *status) {
     struct dbus_msg property = {0};
     struct dbus_value value = DBUS_INIT_STRING;
 
@@ -583,7 +593,7 @@ int mpris_player_playback_status(struct dbus *dbus, char *player, enum mpris_pla
     return -1;
 }
 
-int mpris_player_loop_status(struct dbus *dbus, char *player, enum mpris_loop_status *status) {
+MPRISDEF int mpris_player_loop_status(struct dbus *dbus, char *player, enum mpris_loop_status *status) {
     struct dbus_msg property = {0};
     struct dbus_value value = DBUS_INIT_STRING;
 
@@ -601,7 +611,7 @@ int mpris_player_loop_status(struct dbus *dbus, char *player, enum mpris_loop_st
     return -1;
 }
 
-int mpris_player_position(struct dbus *dbus, char *player, uint64_t *position) {
+MPRISDEF int mpris_player_position(struct dbus *dbus, char *player, uint64_t *position) {
     struct dbus_msg property = {0};
     struct dbus_value value = DBUS_INIT_INT64;
 
@@ -619,7 +629,7 @@ int mpris_player_position(struct dbus *dbus, char *player, uint64_t *position) {
     return -1;
 }
 
-int mpris_player_volume(struct dbus *dbus, char *player, double *volume) {
+MPRISDEF int mpris_player_volume(struct dbus *dbus, char *player, double *volume) {
     struct dbus_msg property = {0};
     struct dbus_value value = DBUS_INIT_DOUBLE;
 
@@ -637,7 +647,7 @@ int mpris_player_volume(struct dbus *dbus, char *player, double *volume) {
     return -1;
 }
 
-int mpris_player_rate(struct dbus *dbus, char *player, double *rate) {
+MPRISDEF int mpris_player_rate(struct dbus *dbus, char *player, double *rate) {
     struct dbus_msg property = {0};
     struct dbus_value value = DBUS_INIT_DOUBLE;
 
@@ -655,7 +665,7 @@ int mpris_player_rate(struct dbus *dbus, char *player, double *rate) {
     return -1;
 }
 
-int mpris_player_shuffle(struct dbus *dbus, char *player, bool *shuffle) {
+MPRISDEF int mpris_player_shuffle(struct dbus *dbus, char *player, bool *shuffle) {
     struct dbus_msg property = {0};
     struct dbus_value value = DBUS_INIT_BOOLEAN;
 
@@ -673,7 +683,7 @@ int mpris_player_shuffle(struct dbus *dbus, char *player, bool *shuffle) {
     return -1;
 }
 
-int mpris_player_minimum_rate(struct dbus *dbus, char *player, double *min) {
+MPRISDEF int mpris_player_minimum_rate(struct dbus *dbus, char *player, double *min) {
     struct dbus_msg property = {0};
     struct dbus_value value = DBUS_INIT_DOUBLE;
 
@@ -691,7 +701,7 @@ int mpris_player_minimum_rate(struct dbus *dbus, char *player, double *min) {
     return -1;
 }
 
-int mpris_player_maximum_rate(struct dbus *dbus, char *player, double *max) {
+MPRISDEF int mpris_player_maximum_rate(struct dbus *dbus, char *player, double *max) {
     struct dbus_msg property = {0};
     struct dbus_value value = DBUS_INIT_DOUBLE;
 
@@ -709,7 +719,7 @@ int mpris_player_maximum_rate(struct dbus *dbus, char *player, double *max) {
     return -1;
 }
 
-int mpris_player_can(struct dbus *dbus, char *player, enum mpris_permission permission, bool *can) {
+MPRISDEF int mpris_player_can(struct dbus *dbus, char *player, enum mpris_permission permission, bool *can) {
     char *prop = mpris_permission_label[permission];
     struct dbus_msg property = {0};
     struct dbus_value value = DBUS_INIT_BOOLEAN;
@@ -728,7 +738,7 @@ int mpris_player_can(struct dbus *dbus, char *player, enum mpris_permission perm
     return -1;
 }
 
-int mpris_player_set_loop_status(struct dbus *dbus, char *player, enum mpris_loop_status status) {
+MPRISDEF int mpris_player_set_loop_status(struct dbus *dbus, char *player, enum mpris_loop_status status) {
     if (status == MPRIS_LOOP_STATUS_UNKNOWN) return -1;
 
     struct dbus_value values[] = {
@@ -758,7 +768,7 @@ int mpris_player_set_loop_status(struct dbus *dbus, char *player, enum mpris_loo
     return -1;
 }
 
-int mpris_player_set_volume(struct dbus *dbus, char *player, double volume) {
+MPRISDEF int mpris_player_set_volume(struct dbus *dbus, char *player, double volume) {
     struct dbus_value values[] = {
         DBUS_VALUE_VARIANT("d"),
         DBUS_VALUE_DOUBLE(volume)
@@ -786,7 +796,7 @@ int mpris_player_set_volume(struct dbus *dbus, char *player, double volume) {
     return -1;
 }
 
-int mpris_player_set_rate(struct dbus *dbus, char *player, double rate) {
+MPRISDEF int mpris_player_set_rate(struct dbus *dbus, char *player, double rate) {
     struct dbus_value values[] = {
         DBUS_VALUE_VARIANT("d"),
         DBUS_VALUE_DOUBLE(rate)
@@ -814,7 +824,7 @@ int mpris_player_set_rate(struct dbus *dbus, char *player, double rate) {
     return -1;
 }
 
-int mpris_player_set_shuffle(struct dbus *dbus, char *player, bool shuffle) {
+MPRISDEF int mpris_player_set_shuffle(struct dbus *dbus, char *player, bool shuffle) {
     struct dbus_value values[] = {
         DBUS_VALUE_VARIANT("d"),
         DBUS_VALUE_BOOLEAN(shuffle)
@@ -842,5 +852,3 @@ int mpris_player_set_shuffle(struct dbus *dbus, char *player, bool shuffle) {
     return -1;
 }
 #endif // MPRIS_IMPLEMENTATION
-
-#endif // __MPRIS_H
