@@ -1101,18 +1101,21 @@ int dbus_call_hello(struct dbus *dbus) {
     msg.fields[DBUS_FIELD_CODE_MEMBER] = DBUS_VALUE_STRING("Hello");
 
     struct dbus_msg reply = {0};
-    if (dbus_send(dbus, msg, &reply) != 0) goto fail;
 
-    struct dbus_value name = DBUS_INIT_STRING;
-    if (dbus_value_unmarshal(&name, &reply.buf) != 0) goto fail;
+    do {
+        if (dbus_send(dbus, msg, &reply) != 0) break;
 
-    dbus->name = strdup(name.string);
-    dbus->name_length = name.uint32;
+        struct dbus_value name = DBUS_INIT_STRING;
+        if (dbus_value_unmarshal(&name, &reply.buf) != 0) break;
 
-    dbus_message_free(&reply);
-    return 0;
+        dbus->name = strdup(name.string);
+        dbus->name_length = name.uint32;
 
-fail:
+        dbus_message_free(&reply);
+        return 0;
+
+    } while (0);
+
     dbus_message_free(&reply);
     return -1;
 }
@@ -1285,26 +1288,27 @@ int dbus_call_signal_add(struct dbus *dbus, struct dbus_signal signal) {
     rule.count = 4;
 
     struct dbus_msg reply = {0};
-    if (dbus_call_match_rule_add(dbus, rule, &reply) != 0) goto fail;
-    if (reply.type == DBUS_MSG_TYPE_ERROR) {
-        if (reply.body_bytes == 0) goto fail;
-
-        struct dbus_value error = DBUS_INIT_STRING;
-        if (dbus_value_unmarshal(&error, &reply.buf) != 0) goto fail;
-        fprintf(stderr, "error: match rule: %s\n", error.string);
-
-        goto fail;
-    }
-
-    dbus_message_free(&reply);
-
-    pthread_mutex_lock(&dbus->mut);
-    da_push(dbus->signals, signal);
-    pthread_mutex_unlock(&dbus->mut);
     
-    return 0;
+    do {
+        if (dbus_call_match_rule_add(dbus, rule, &reply) != 0) break;
+        if (reply.type == DBUS_MSG_TYPE_ERROR) {
+            if (reply.body_bytes == 0) break;
 
-fail:
+            struct dbus_value error = DBUS_INIT_STRING;
+            if (dbus_value_unmarshal(&error, &reply.buf) != 0) break;
+            fprintf(stderr, "error: match rule: %s\n", error.string);
+            break;
+        }
+
+        dbus_message_free(&reply);
+
+        pthread_mutex_lock(&dbus->mut);
+        da_push(dbus->signals, signal);
+        pthread_mutex_unlock(&dbus->mut);
+
+        return 0;
+    } while (0);
+
     dbus_message_free(&reply);
     return -1;
 }
@@ -1323,34 +1327,35 @@ int dbus_call_signal_remove(struct dbus *dbus, struct dbus_signal signal) {
     rule.count = 4;
 
     struct dbus_msg reply = {0};
-    if (dbus_call_match_rule_remove(dbus, rule, &reply) != 0) goto fail;
-    if (reply.type == DBUS_MSG_TYPE_ERROR) {
-        if (reply.body_bytes == 0) goto fail;
 
-        struct dbus_value error = DBUS_INIT_STRING;
-        if (dbus_value_unmarshal(&error, &reply.buf) != 0) goto fail;
-        fprintf(stderr, "error: match rule: %s\n", error.string);
+    do {
+        if (dbus_call_match_rule_remove(dbus, rule, &reply) != 0) break;
+        if (reply.type == DBUS_MSG_TYPE_ERROR) {
+            if (reply.body_bytes == 0) break;
 
-        goto fail;
-    }
+            struct dbus_value error = DBUS_INIT_STRING;
+            if (dbus_value_unmarshal(&error, &reply.buf) != 0) break;
+            fprintf(stderr, "error: match rule: %s\n", error.string);
+            break;
+        }
 
-    dbus_message_free(&reply);
+        dbus_message_free(&reply);
 
-    pthread_mutex_lock(&dbus->mut);
-    for (uint32_t i = 0; i < dbus->signals.count; ++i) {
-        struct dbus_signal _signal = dbus->signals.items[i];
-        if (strcmp(_signal.sender, signal.sender) != 0) continue;
-        if (strcmp(_signal.interface, signal.interface) != 0) continue;
-        if (strcmp(_signal.member, signal.member) != 0) continue;
+        pthread_mutex_lock(&dbus->mut);
+        for (uint32_t i = 0; i < dbus->signals.count; ++i) {
+            struct dbus_signal _signal = dbus->signals.items[i];
+            if (strcmp(_signal.sender, signal.sender) != 0) continue;
+            if (strcmp(_signal.interface, signal.interface) != 0) continue;
+            if (strcmp(_signal.member, signal.member) != 0) continue;
 
-        dbus->signals.items[i] = dbus->signals.items[dbus->signals.count - 1];
-        dbus->signals.count -= 1;
-    }
-    pthread_mutex_unlock(&dbus->mut);
-    
-    return 0;
+            dbus->signals.items[i] = dbus->signals.items[dbus->signals.count - 1];
+            dbus->signals.count -= 1;
+        }
+        pthread_mutex_unlock(&dbus->mut);
+        
+        return 0;
+    } while (0);
 
-fail:
     dbus_message_free(&reply);
     return -1;
 }
